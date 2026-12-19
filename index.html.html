@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Toolkit Management System - Check-In / Check-Out</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #eef2f7;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+    }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(37, 99, 235, 0.08), transparent 42%),
+        radial-gradient(circle at 88% 8%, rgba(15, 23, 42, 0.07), transparent 40%),
+        var(--bg-canvas);
+      color: var(--ink);
+    }
+    .font-mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace; }
+    .tap-target { min-height: 48px; }
+    .glass-header {
+      background: linear-gradient(135deg, #0b1324 0%, #13223f 55%, #1d3557 100%);
+      backdrop-filter: blur(12px);
+    }
+    .card-surface {
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.12), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .card-surface:hover {
+      border-color: rgba(37, 99, 235, 0.35);
+      box-shadow: 0 14px 30px -14px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.9; }
+      70% { transform: scale(1.22); opacity: 0; }
+      100% { transform: scale(0.95); opacity: 0; }
+    }
+    .badge-pulse::before {
+      content: ''; position: absolute; inset: 0; border-radius: 9999px;
+      background-color: #ef4444; animation: pulse-ring 1.6s infinite; z-index: -1;
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-anim { animation: modalIn 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
+  </style>
+</head>
+<body class="text-slate-800 pb-28 antialiased">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden w-[92%] max-w-md bg-slate-900/95 backdrop-blur text-white px-4 py-3.5 rounded-2xl shadow-2xl border border-slate-700/80 flex items-start gap-3 transition-all">
+    <div class="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-400/30 text-blue-300 flex items-center justify-center shrink-0 mt-0.5">
+      <i class="fa-solid fa-paper-plane text-sm"></i>
+    </div>
+    <div class="text-xs space-y-0.5 flex-1">
+      <div id="toast-title" class="font-bold text-blue-300 tracking-wide">Notification</div>
+      <div id="toast-msg" class="text-slate-300 leading-relaxed"></div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="glass-header text-white sticky top-0 z-30 shadow-xl border-b border-white/10">
+    <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-2.5">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center font-bold text-base shrink-0 shadow-lg shadow-blue-950/50 ring-1 ring-white/20">
+          <i class="fa-solid fa-toolbox"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="font-extrabold text-sm sm:text-base tracking-tight leading-tight truncate">TOOLKIT MANAGER</h1>
+            <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-400/15 text-emerald-300 border border-emerald-400/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Live Sheet
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-300/85 truncate">CMM • VMM • FORM • HARDNESS • QI/QS</p>
+        </div>
+      </div>
+
+      <!-- User & Admin Switcher -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <select id="roleSelect" onchange="handleRoleChange()" class="bg-slate-900/75 hover:bg-slate-900 text-xs text-white border border-white/15 rounded-xl px-2.5 py-2 font-medium focus:outline-none focus:ring-2 focus:ring-blue-400/60 max-w-[165px] sm:max-w-none transition">
+          <optgroup label="Engineers (Members)">
+            <option value="ENG|Ton That Duy">👷 Ton That Duy</option>
+            <option value="ENG|Nguyen Huu Khanh">👷 Nguyen Huu Khanh</option>
+            <option value="ENG|Dang Huy Hoang">👷 Dang Huy Hoang</option>
+            <option value="ENG|Tran Nhat Cuong">👷 Tran Nhat Cuong</option>
+            <option value="ENG|Tran Duc Khue">👷 Tran Duc Khue</option>
+            <option value="ENG|Nguyen Viet Tran Quan">👷 Nguyen Viet Tran Quan</option>
+          </optgroup>
+          <optgroup label="Assist Admin (Approver)">
+            <option value="ASSIST|Tran Nhat Cuong (Assist Admin)">🛡️ Tran Nhat Cuong</option>
+          </optgroup>
+          <optgroup label="Admin (Approver)">
+            <option value="MGR|Nguyen Huu Khanh">👔 Admin: Nguyen Huu Khanh</option>
+          </optgroup>
+        </select>
+
+        <!-- Notification Bell -->
+        <button onclick="openSettingsModal()" title="Configure API URL" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-100 border border-white/10 text-xs transition">
+          <i class="fa-solid fa-gear"></i>
+        </button>
+
+        <button onclick="switchTab('approvals')" class="relative p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-100 border border-white/10 transition" title="Pending Approvals">
+          <i class="fa-solid fa-bell text-sm"></i>
+          <span id="bell-badge" class="hidden badge-pulse absolute -top-1 -right-1 w-5 h-5 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow">0</span>
+        </button>
+
+        <button onclick="loadFromSheet(true)" title="Sync with Google Sheets" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 border border-white/10 text-xs transition">
+          <i id="sync-icon" class="fa-solid fa-rotate-right"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Role Banner -->
+    <div id="role-banner" class="bg-blue-500/15 border-t border-white/10 px-4 py-1.5 text-center text-[11px] text-blue-100">
+      👷 Active Role: <strong>ENGINEER</strong>. Check-out & return requests notify Admin <strong>Nguyen Huu Khanh</strong> & Assist Admin <strong>Tran Nhat Cuong</strong>.
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-3xl mx-auto px-4 pt-5 space-y-4">
+
+    <!-- Connection Status -->
+    <div id="api-warning" class="hidden bg-amber-50/95 border border-amber-300/80 text-amber-900 text-xs rounded-2xl px-4 py-3 flex items-start gap-2.5 shadow-sm">
+      <i class="fa-solid fa-triangle-exclamation mt-0.5 text-amber-600"></i>
+      <div>
+        <strong>Chưa gắn link Apps Script:</strong> Mở file HTML và thay <code>YOUR_DEPLOY_ID</code> trong biến <code>API_URL</code> bằng link Web App (<code>.../exec</code>) của bạn để lưu vào Google Sheets và gửi email Outlook.
+      </div>
+    </div>
+
+    <!-- Quick Stats -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div class="card-surface p-3.5 rounded-2xl flex items-center justify-between transition">
+        <div>
+          <div class="text-[11px] text-slate-500 font-semibold uppercase tracking-wide">Available</div>
+          <div id="stat-avail" class="text-2xl font-extrabold text-emerald-600 mt-0.5">0</div>
+        </div>
+        <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+      </div>
+
+      <div class="card-surface p-3.5 rounded-2xl flex items-center justify-between bg-gradient-to-br from-purple-50/80 to-white border-purple-200/70 transition">
+        <div>
+          <div class="text-[11px] text-purple-700 font-semibold uppercase tracking-wide">Pending</div>
+          <div id="stat-pending" class="text-2xl font-extrabold text-purple-600 mt-0.5">0</div>
+        </div>
+        <div class="w-9 h-9 rounded-xl bg-purple-100/80 text-purple-600 flex items-center justify-center">
+          <i class="fa-solid fa-hourglass-half"></i>
+        </div>
+      </div>
+
+      <div class="card-surface p-3.5 rounded-2xl flex items-center justify-between transition">
+        <div>
+          <div class="text-[11px] text-slate-500 font-semibold uppercase tracking-wide">In Use</div>
+          <div id="stat-busy" class="text-2xl font-extrabold text-amber-600 mt-0.5">0</div>
+        </div>
+        <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+          <i class="fa-solid fa-briefcase"></i>
+        </div>
+      </div>
+
+      <div class="card-surface p-3.5 rounded-2xl flex items-center justify-between transition">
+        <div>
+          <div class="text-[11px] text-slate-500 font-semibold uppercase tracking-wide">My Toolkits</div>
+          <div id="stat-my" class="text-2xl font-extrabold text-blue-600 mt-0.5">0</div>
+        </div>
+        <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+          <i class="fa-solid fa-user-check"></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- Search & Filter -->
+    <div id="search-filter-box" class="card-surface p-3.5 rounded-2xl space-y-3">
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-sm"></i>
+        <input id="searchInput" oninput="renderAll()" type="text" placeholder="Search toolkit (e.g., CMM0049, QV/QS, Dongle code, holder)..."
+               class="w-full pl-10 pr-4 py-2.5 bg-slate-50/90 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition">
+      </div>
+
+      <!-- Status Filters -->
+      <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-xs font-semibold">
+        <button onclick="setFilter('ALL')" id="filter-ALL" class="filter-btn px-3.5 py-1.5 rounded-full bg-slate-900 text-white shrink-0 shadow-sm transition">All (15)</button>
+        <button onclick="setFilter('PENDING')" id="filter-PENDING" class="filter-btn px-3.5 py-1.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 shrink-0 transition">Pending</button>
+        <button onclick="setFilter('AVAILABLE')" id="filter-AVAILABLE" class="filter-btn px-3.5 py-1.5 rounded-full bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 shrink-0 transition">Available</button>
+        <button onclick="setFilter('BORROWED')" id="filter-BORROWED" class="filter-btn px-3.5 py-1.5 rounded-full bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 shrink-0 transition">Checked Out</button>
+      </div>
+
+      <!-- Category Filters -->
+      <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-[11px] font-semibold">
+        <button onclick="setCategory('ALL')" id="cat-ALL" class="cat-btn px-3 py-1 rounded-lg bg-blue-600 text-white shrink-0 shadow-sm transition">All Groups</button>
+        <button onclick="setCategory('CMM TOOLKIT')" id="cat-CMM TOOLKIT" class="cat-btn px-3 py-1 rounded-lg bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 shrink-0 transition">CMM (9)</button>
+        <button onclick="setCategory('VMM TOOLKIT')" id="cat-VMM TOOLKIT" class="cat-btn px-3 py-1 rounded-lg bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 shrink-0 transition">VMM (2)</button>
+        <button onclick="setCategory('FORM TOOLKIT')" id="cat-FORM TOOLKIT" class="cat-btn px-3 py-1 rounded-lg bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 shrink-0 transition">FORM (2)</button>
+        <button onclick="setCategory('HARDNESS TOOLKIT')" id="cat-HARDNESS TOOLKIT" class="cat-btn px-3 py-1 rounded-lg bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 shrink-0 transition">HARDNESS (1)</button>
+        <button onclick="setCategory('QI/QS TOOLKIT')" id="cat-QI/QS TOOLKIT" class="cat-btn px-3 py-1 rounded-lg bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 shrink-0 transition">QI/QS (1)</button>
+      </div>
+    </div>
+
+    <!-- TAB 1: INVENTORY LIST -->
+    <div id="view-inventory" class="space-y-3"></div>
+
+    <!-- TAB 2: APPROVAL QUEUE -->
+    <div id="view-approvals" class="hidden space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <h2 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Admin Approval Queue</h2>
+        <span id="approval-count-label" class="text-xs font-bold text-purple-700 bg-purple-100 px-3 py-0.5 rounded-full">0 requests</span>
+      </div>
+      <div id="approval-list" class="space-y-3"></div>
+    </div>
+
+    <!-- TAB 3: AUDIT LOG / HISTORY -->
+    <div id="view-history" class="hidden space-y-2.5">
+      <div class="flex items-center justify-between px-1">
+        <h2 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Verified Audit Log</h2>
+        <span class="text-[11px] font-medium text-slate-500 bg-white px-2.5 py-0.5 rounded-full border border-slate-200">Synced with Google Sheets</span>
+      </div>
+      <div id="history-list" class="space-y-2"></div>
+    </div>
+
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200/90 z-30 shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.16)]">
+    <div class="max-w-3xl mx-auto px-4 h-16 flex items-center justify-around relative">
+      <button onclick="switchTab('inventory')" id="nav-inventory" class="flex flex-col items-center justify-center text-blue-600 font-semibold text-xs gap-1 w-20 transition">
+        <i class="fa-solid fa-boxes-stacked text-lg"></i>
+        <span>Toolkits</span>
+      </button>
+
+      <button onclick="openScanSimulator()" class="-mt-7 w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-95 text-white shadow-xl shadow-blue-600/35 flex flex-col items-center justify-center border-4 border-[#eef2f7] transition">
+        <i class="fa-solid fa-qrcode text-lg"></i>
+        <span class="text-[9px] font-extrabold tracking-wide">SCAN QR</span>
+      </button>
+
+      <button onclick="switchTab('approvals')" id="nav-approvals" class="relative flex flex-col items-center justify-center text-slate-400 hover:text-slate-700 font-medium text-xs gap-1 w-20 transition">
+        <i class="fa-solid fa-clipboard-check text-lg"></i>
+        <span>Approvals</span>
+        <span id="nav-pending-dot" class="hidden absolute top-0.5 right-4 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white"></span>
+      </button>
+
+      <button onclick="switchTab('history')" id="nav-history" class="flex flex-col items-center justify-center text-slate-400 hover:text-slate-700 font-medium text-xs gap-1 w-20 transition">
+        <i class="fa-solid fa-clock-rotate-left text-lg"></i>
+        <span>History</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Action & Package Details Modal -->
+  <div id="actionModal" class="fixed inset-0 bg-slate-950/65 backdrop-blur-xs hidden items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+    <div class="modal-anim bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-start gap-3">
+        <div>
+          <span id="modal-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5"></span>
+          <h3 id="modal-title" class="text-lg font-extrabold text-slate-900 tracking-tight"></h3>
+          <p id="modal-id" class="text-xs font-mono text-slate-500"></p>
+        </div>
+        <button onclick="closeModal('actionModal')" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
+      </div>
+
+      <!-- Package Contents Table -->
+      <div class="space-y-1.5">
+        <div class="text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+          <i class="fa-solid fa-list-check text-blue-600"></i> Included Items & Codes
+        </div>
+        <div id="modal-components-list" class="bg-slate-50/90 rounded-2xl border border-slate-200/80 divide-y divide-slate-200/70 text-xs overflow-hidden"></div>
+      </div>
+
+      <div id="modal-info-box" class="bg-blue-50/75 p-3.5 rounded-2xl border border-blue-200/60 text-xs space-y-1 text-slate-700"></div>
+
+      <!-- Check-out Request Form -->
+      <div id="checkout-form" class="hidden space-y-3 pt-1">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Machine / Purpose of Use <span class="text-rose-500">*</span></label>
+          <input id="checkout-note" type="text" placeholder="e.g., Install on CMM Machine #2, Calibration..." class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500">
+        </div>
+        <button id="btn-submit-out" onclick="submitCheckoutRequest()" class="w-full tap-target bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold rounded-xl py-3 shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 text-sm transition">
+          <i class="fa-solid fa-paper-plane"></i> REQUEST CHECK-OUT & NOTIFY ADMIN
+        </button>
+      </div>
+
+      <!-- Check-in Request Form -->
+      <div id="checkin-form" class="hidden space-y-3 pt-1">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Physical & Dongle/CD Verification</label>
+          <select id="checkin-condition" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+            <option value="Complete - All CDs & Dongles verified intact">✅ Complete - All CDs & Dongles verified intact</option>
+            <option value="Missing CD / Case damaged">⚠️ Missing CD / Case damaged</option>
+            <option value="Dongle Error / Damaged">❌ Dongle Error / Damaged</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Return Notes for Admin</label>
+          <input id="checkin-note" type="text" placeholder="e.g., Returned to Cabinet A..." class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+        </div>
+        <button id="btn-submit-in" onclick="submitCheckinRequest()" class="w-full tap-target bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-xl py-3 shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 text-sm transition">
+          <i class="fa-solid fa-paper-plane"></i> SUBMIT RETURN & REQUEST VERIFICATION
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- API URL Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 bg-slate-950/65 backdrop-blur-xs hidden items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+    <div class="modal-anim bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl border border-slate-100">
+      <div class="flex justify-between items-start gap-3">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 bg-blue-100 text-blue-700">BACKEND SYNC</span>
+          <h3 class="text-lg font-extrabold text-slate-900 tracking-tight">Apps Script API URL</h3>
+          <p class="text-xs font-mono text-slate-500">.../exec</p>
+        </div>
+        <button onclick="closeModal('settingsModal')" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Web App URL</label>
+        <input id="apiUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500">
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="closeModal('settingsModal')" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 transition">Cancel</button>
+        <button onclick="saveApiUrl()" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition">Save & Sync</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin PIN Modal -->
+  <div id="pinModal" class="fixed inset-0 bg-slate-950/65 backdrop-blur-xs hidden items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+    <div class="modal-anim bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl border border-slate-100">
+      <div class="flex justify-between items-start gap-3">
+        <div>
+          <span id="pin-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 bg-purple-100 text-purple-700">ADMIN VERIFICATION</span>
+          <h3 id="pin-title" class="text-lg font-extrabold text-slate-900 tracking-tight">Enter Admin PIN</h3>
+          <p id="pin-subtitle" class="text-xs text-slate-500">Default PIN: 1234</p>
+        </div>
+        <button onclick="closePinModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
+      </div>
+      <div>
+        <input id="pinInput" type="password" inputmode="numeric" maxlength="8" placeholder="••••"
+               onkeydown="if(event.key==='Enter') confirmPinAction()"
+               class="w-full border border-slate-300 rounded-xl px-4 py-3 text-center text-lg font-mono tracking-[0.4em] focus:outline-none focus:ring-2 focus:ring-purple-500/40 focus:border-purple-500">
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="closePinModal()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 transition">Cancel</button>
+        <button id="pin-confirm-btn" onclick="confirmPinAction()" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+    <!-- QR Scan Simulator Modal -->
+  <div id="scanModal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="modal-anim bg-white w-full max-w-sm rounded-3xl p-5 space-y-4 text-center shadow-2xl border border-slate-100">
+      <div class="w-12 h-12 bg-blue-50 text-blue-600 border border-blue-100 rounded-2xl flex items-center justify-center mx-auto text-xl">
+        <i class="fa-solid fa-qrcode"></i>
+      </div>
+      <div>
+        <h3 class="font-extrabold text-base text-slate-900">QR Code Scanner Simulator</h3>
+        <p class="text-xs text-slate-500 mt-1">Select a toolkit below to simulate scanning its QR label:</p>
+      </div>
+      <div id="qrReader" class="rounded-2xl overflow-hidden bg-slate-100 min-h-[180px] border border-slate-200"></div>
+      <div class="flex gap-2">
+        <input id="manualQrInput" type="text" placeholder="Manual code (e.g. CMM0049)" onkeydown="if(event.key==='Enter') applyManualQr()" class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-xs uppercase focus:outline-none focus:ring-2 focus:ring-blue-500/40">
+        <button onclick="applyManualQr()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition">Find</button>
+      </div>
+      <div id="qr-quick-list" class="space-y-2 text-left max-h-64 overflow-y-auto pr-0.5"></div>
+      <button onclick="closeScanModal()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-600 transition">Close</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // ĐÃ GIỮ NGUYÊN LINK WEB APP (/exec) CỦA BẠN
+    // =========================================================================
+    const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbzUFzJAYOhKzn7_0bOZ5jb7nat7Cz2tZ6QIPXZgF8IDtaVwFJiFYbVYzwjXCaF7w4mn/exec";
+    let API_URL = localStorage.getItem("toolkit_api_url") || DEFAULT_API_URL;
+    const ADMIN_NAME = "Nguyen Huu Khanh";
+    const ASSIST_ADMIN_NAME = "Tran Nhat Cuong";
+    const isApiConfigured = () => API_URL && !API_URL.includes("YOUR_DEPLOY_ID");
+
+    const DEFAULT_ITEMS = [
+      { id: "CMM0049", name: "CMM0049", category: "CMM TOOLKIT", status: "AVAILABLE", holder: "", due: "", requestTime: "", note: "", approver: "", components: [{ item: "CMM Toolkit V4.200", code: "1980SGC116" }, { item: "Dongle", code: "44DB-E0E4-9D" }] },
+      { id: "CMM0050", name: "CMM0050", category: "CMM TOOLKIT", status: "AVAILABLE", holder: "", due: "", requestTime: "", note: "", approver: "", components: [{ item: "CMM Toolkit V4.200", code: "1980SGC117" }, { item: "CMM Toolkit V4.100", code: "MC67-01-0053" }, { item: "Dongle", code: "0972-6A15-02" }] },
+      { id: "CMM0051", name: "CMM0051", category: "CMM TOOLKIT", status: "AVAILABLE", holder: "", due: "", requestTime: "", note: "", approver: "", components: [{ item: "CMM Toolkit V4.200", code: "1980SGC118" }, { item: "Dongle", code: "2042-9D67-9E" }] },
+      { id: "CMM0052", name: "CMM0052", category: "CMM TOOLKIT", status: "AVAILABLE", holder: "", due: "", requestTime: "", note: "", approver: "", components: [{ item: "CMM Toolkit V4.200", code: "1980SGC120" }, { item: "Dongle", code: "7A64-F83D-DD" }] },
+      { id: "CMM0053", name: "CMM0053", category: "CMM TOOLKIT", status: "AVAILABLE", holder: "", due: "", requestTime: "", note: "", approver: "", components: [{ item: "CMM Toolkit V4.200", code: "1980SGC119" }, { item: "CMM Toolkit V4.100", code: "MC67-01-0052" }, { item: "Dongle", code: "4989-A6FD-9D" }] },
+      { id: "CMM0054", name: "CMM0054", category: "CMM TOOLKIT", status: "AVAILABLE", holder: "", due: "", requestTime: "", note: "", approver: "", components: [{ item: "CMM Toolkit V4.301", code: "-" }, { item: "CMM Toolkit V4.209", code: "-" }, { item: "Dongle", code: "39F9-FAFF-C3" }] },
+      { id: "CMM0055", name: "CMM0055", category: "CMM TOOLKIT", status: "AVAILABLE", holder: "", due: "", requestTime: "", note: "", approver: "", components: [{ item: "CMM Toolkit V4.301", code: "-" }, { item: "CMM Toolkit V4.2.5", code: "-" }, { item: "Dongle", code: "6373-8FB3-2A" }] },
+      { id: "CMM0056", name: "CMM0056", category: "CMM TOOLKIT", status: "AVAILABLE", holder: "", due: "", requestTime: "", note: "", approver: "", components: [{ item: "CMM Toolkit V4.303", code: "-" }, { item: "CMM Toolkit V4.209", code: "-" }, { item: "CMM Toolkit V4.2.10", code: "-" }, { item: "Dongle", code: "2087-159B-2F" }] },
+      { id: "CMM0057", name: "CMM0057", category: "CMM TOOLKIT", status: "AVAILABLE", holder: "", due: "", requestTime: "", note: "", approver: "", components: [{ item: "CMM Toolkit V4.301", code: "-" }, { item: "CMM Toolkit V4.209", code: "-" }, { item: "Dongle", code: "0F2C-4FE7-8D" }] },
+      { id: "QV/QS 001", name: "QV/QS 001", category: "VMM TOOLKIT", status: "AVAILABLE", holder: "", due: "", requestTime: "", note: "", approver: "", components: [{ item: "1. CD - QVQS Toolkit V3.0", code: "002191603-00" }, { item: "1. CD - QVQS Toolkit V4.203", code: "0000182006-00" }, { item: "1. CD - QVQS Toolkit", code: "V4.211 & V4.218" }, { item: "2. Dongle - QVQS Toolkit V4.203", code: "004441507-00" }, { item: "2. Dongle - Code meter", code: "2492CTE075" }] },
+      { id: "QV/QS 002", name: "QV/QS 002", category: "VMM TOOLKIT", status: "AVAILABLE", holder: "", due: "", requestTime: "", note: "", approver: "", components: [{ item: "1. CD - QVQS Toolkit V3.0", code: "002201603-00" }, { item: "1. CD - QVQS Toolkit V4.203", code: "000172006-00" }, { item: "1. CD - QVQS Toolkit", code: "V4.211 & V4.218" }, { item: "2. Dongle - QVQS Toolkit V4.203", code: "003511407-00" }, { item: "2. Dongle - Code meter", code: "2492CTE074" }] },
+      { id: "FORM 001", name: "FORM 001", category: "FORM TOOLKIT", status: "AVAILABLE", holder: "", due: "", requestTime: "", note: "", approver: "", components: [{ item: "1. CD - Form Toolkit V1.4", code: "-" }, { item: "1. CD - Form Toolkit V1.6", code: "2492CTE047" }, { item: "2. Dongle - Form Toolkit", code: "002161911" }] },
+      { id: "FORM 002", name: "FORM 002", category: "FORM TOOLKIT", status: "AVAILABLE", holder: "", due: "", requestTime: "", note: "", approver: "", components: [{ item: "1. CD - Form Toolkit V1.4", code: "1980SGC149" }, { item: "1. CD - Form Toolkit V1.6", code: "2492CTE046" }, { item: "2. Dongle - Form Toolkit", code: "100871703" }] },
+      { id: "HARDNESS TOOLKIT", name: "HARDNESS TOOLKIT", category: "HARDNESS TOOLKIT", status: "AVAILABLE", holder: "", due: "", requestTime: "", note: "", approver: "", components: [{ item: "1. CD (Disc 1)", code: "100261603" }, { item: "1. CD (Disc 2)", code: "400301910" }, { item: "1. CD (Disc 3)", code: "500432101" }, { item: "2. Dongle", code: "000041501" }] },
+      { id: "QIQS TOOLKIT", name: "QIQS TOOLKIT", category: "QI/QS TOOLKIT", status: "AVAILABLE", holder: "", due: "", requestTime: "", note: "", approver: "", components: [{ item: "1. CD", code: "002751804-00" }, { item: "2. Dongle", code: "000091710-00" }] }
+    ];
+
+    let items = JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+    let historyLogs = [];
+    let currentFilter = "ALL";
+    let currentCategory = "ALL";
+    let selectedItemId = null;
+    let selectedDuration = "";
+
+    function canApprove(role) {
+      return role === "MGR" || role === "ASSIST";
+    }
+
+    function getAuth() {
+      const val = document.getElementById("roleSelect").value.split("|");
+      return { role: val[0], name: val[1] };
+    }
+
+    function setSyncSpinning(spinning) {
+      const icon = document.getElementById("sync-icon");
+      icon.classList.toggle("fa-spin", spinning);
+    }
+
+    async function loadFromSheet(showMsg = false) {
+      if (!isApiConfigured()) {
+        document.getElementById("api-warning").classList.remove("hidden");
+        renderAll();
+        return;
+      }
+      setSyncSpinning(true);
+      document.getElementById("api-warning").classList.add("hidden");
+      try {
+        const res = await fetch(`${API_URL}?action=list&_=${Date.now()}`);
+        const data = await res.json();
+        if (Array.isArray(data.items) && data.items.length > 0) {
+          items = data.items;
+        }
+        historyLogs = Array.isArray(data.historyLogs) ? data.historyLogs : [];
+        renderAll();
+        if (showMsg) showToast("Synced!", "Data refreshed from Google Sheets.");
+      } catch (err) {
+        showToast("Sync Error", "Cannot connect to Apps Script API: " + err.message);
+      } finally {
+        setSyncSpinning(false);
+      }
+    }
+
+    async function callApi(payload) {
+      if (!isApiConfigured()) {
+        showToast("Local Demo Mode", "Paste your Apps Script /exec URL into API_URL to save to Google Sheets & send Outlook emails.");
+        return null;
+      }
+      setSyncSpinning(true);
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        if (json.ok && json.data) {
+          items = json.data.items;
+          historyLogs = json.data.historyLogs;
+          renderAll();
+        } else {
+          showToast("API Error", json.error || "Unknown error occurred.");
+        }
+        return json;
+      } catch (err) {
+        showToast("Network Error", "Failed to reach Apps Script: " + err.message);
+        return null;
+      } finally {
+        setSyncSpinning(false);
+      }
+    }
+
+    function handleRoleChange() {
+      const auth = getAuth();
+      const banner = document.getElementById("role-banner");
+      if (auth.role === "MGR") {
+        banner.className = "bg-purple-500/20 border-t border-white/10 px-4 py-1.5 text-center text-[11px] text-purple-100";
+        banner.innerHTML = `👔 Active Role: <strong>ADMIN (${ADMIN_NAME})</strong>. Review and verify check-out/return requests below.`;
+        switchTab("approvals");
+      } else if (auth.role === "ASSIST") {
+        banner.className = "bg-indigo-500/20 border-t border-white/10 px-4 py-1.5 text-center text-[11px] text-indigo-100";
+        banner.innerHTML = `🛡️ Active Role: <strong>${auth.name}</strong>. You can approve/reject requests.`;
+        switchTab("approvals");
+      } else {
+        banner.className = "bg-blue-500/15 border-t border-white/10 px-4 py-1.5 text-center text-[11px] text-blue-100";
+        banner.innerHTML = `👷 Active Role: <strong>${auth.name}</strong>. Requests will email Admin <strong>${ADMIN_NAME}</strong> & Assist Admin <strong>${ASSIST_ADMIN_NAME}</strong>.`;
+        switchTab("inventory");
+      }
+      renderAll();
+    }
+
+    function showToast(title, msg) {
+      const toast = document.getElementById("toast");
+      document.getElementById("toast-title").innerText = title;
+      document.getElementById("toast-msg").innerText = msg;
+      toast.classList.remove("hidden");
+      setTimeout(() => toast.classList.add("hidden"), 4500);
+    }
+
+    function getNowString() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${pad(now.getDate())}/${pad(now.getMonth()+1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    }
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      document.querySelectorAll(".filter-btn").forEach(btn => {
+        btn.className = "filter-btn px-3.5 py-1.5 rounded-full bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 shrink-0 transition";
+      });
+      const activeCls = filter === "PENDING"
+        ? "filter-btn px-3.5 py-1.5 rounded-full bg-purple-600 text-white shrink-0 shadow-sm transition"
+        : "filter-btn px-3.5 py-1.5 rounded-full bg-slate-900 text-white shrink-0 shadow-sm transition";
+      document.getElementById(`filter-${filter}`).className = activeCls;
+      renderAll();
+    }
+
+    function setCategory(cat) {
+      currentCategory = cat;
+      document.querySelectorAll(".cat-btn").forEach(btn => {
+        btn.className = "cat-btn px-3 py-1 rounded-lg bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 shrink-0 transition";
+      });
+      document.getElementById(`cat-${cat}`).className = "cat-btn px-3 py-1 rounded-lg bg-blue-600 text-white shrink-0 shadow-sm transition";
+      renderAll();
+    }
+
+    function switchTab(tab) {
+      ["inventory", "approvals", "history"].forEach(t => {
+        document.getElementById(`view-${t}`).classList.add("hidden");
+        document.getElementById(`nav-${t}`).className = "relative flex flex-col items-center justify-center text-slate-400 hover:text-slate-700 font-medium text-xs gap-1 w-20 transition";
+      });
+      document.getElementById(`view-${tab}`).classList.remove("hidden");
+      document.getElementById(`nav-${tab}`).className = "relative flex flex-col items-center justify-center text-blue-600 font-bold text-xs gap-1 w-20 transition";
+      document.getElementById("search-filter-box").classList.toggle("hidden", tab !== "inventory");
+    }
+
+    function renderAll() {
+      const auth = getAuth();
+      const query = document.getElementById("searchInput").value.toLowerCase();
+
+      const pendingItems = items.filter(i => i.status === "PENDING_OUT" || i.status === "PENDING_IN");
+      const availItems = items.filter(i => i.status === "AVAILABLE");
+      const borrowedItems = items.filter(i => i.status === "BORROWED");
+      const myItems = items.filter(i => i.holder === auth.name && i.status !== "AVAILABLE");
+
+      document.getElementById("stat-avail").innerText = availItems.length;
+      document.getElementById("stat-pending").innerText = pendingItems.length;
+      document.getElementById("stat-busy").innerText = borrowedItems.length;
+      document.getElementById("stat-my").innerText = myItems.length;
+
+      const bellBadge = document.getElementById("bell-badge");
+      const navDot = document.getElementById("nav-pending-dot");
+      if (pendingItems.length > 0) {
+        bellBadge.innerText = pendingItems.length;
+        bellBadge.classList.remove("hidden");
+        navDot.classList.remove("hidden");
+      } else {
+        bellBadge.classList.add("hidden");
+        navDot.classList.add("hidden");
+      }
+
+      const filtered = items.filter(item => {
+        const compText = (item.components || []).map(c => `${c.item} ${c.code}`).join(" ").toLowerCase();
+        const matchQuery = item.id.toLowerCase().includes(query) ||
+                           item.name.toLowerCase().includes(query) ||
+                           item.category.toLowerCase().includes(query) ||
+                           (item.holder || "").toLowerCase().includes(query) ||
+                           compText.includes(query);
+        if (!matchQuery) return false;
+        if (currentCategory !== "ALL" && item.category !== currentCategory) return false;
+        if (currentFilter === "PENDING") return item.status === "PENDING_OUT" || item.status === "PENDING_IN";
+        if (currentFilter === "AVAILABLE") return item.status === "AVAILABLE";
+        if (currentFilter === "BORROWED") return item.status === "BORROWED";
+        return true;
+      });
+
+      const listEl = document.getElementById("view-inventory");
+      listEl.innerHTML = filtered.length ? "" : `<div class="card-surface rounded-2xl text-center py-10 text-sm text-slate-400">No matching toolkits found.</div>`;
+
+      filtered.forEach(item => {
+        let badge = "";
+        let btn = "";
+        let subInfo = "";
+        let accentBar = "border-l-4 border-l-emerald-500";
+
+        const comps = item.components || [];
+        const dongleObj = comps.find(c => c.item.toLowerCase().includes("dongle") && c.code !== "-");
+        const dongleSummary = dongleObj ? `Dongle: <span class="font-mono font-semibold text-slate-700">${dongleObj.code}</span>` : `${comps.length} items`;
+
+        if (item.status === "AVAILABLE") {
+          accentBar = "border-l-4 border-l-emerald-500";
+          badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">Available</span>`;
+          btn = `<button onclick="openActionModal('${item.id}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm shadow-blue-600/20 transition">Check Out</button>`;
+        } else if (item.status === "PENDING_OUT") {
+          accentBar = "border-l-4 border-l-purple-500";
+          badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200/80"><i class="fa-solid fa-hourglass-half mr-1"></i>Pending Out</span>`;
+          btn = canApprove(auth.role)
+            ? `<button onclick="switchTab('approvals')" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition">Review</button>`
+            : `<button onclick="openActionModal('${item.id}')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">Pending</button>`;
+          subInfo = `<div class="mt-2.5 pt-2.5 border-t border-slate-100 text-xs text-purple-700 flex justify-between gap-2"><span>Requested by: <strong>${item.holder}</strong></span><span class="text-slate-400">${item.requestTime}</span></div>`;
+        } else if (item.status === "BORROWED") {
+          const isMine = item.holder === auth.name;
+          accentBar = isMine ? "border-l-4 border-l-blue-500" : "border-l-4 border-l-amber-500";
+          badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isMine ? 'bg-blue-50 text-blue-700 border border-blue-200/80' : 'bg-amber-50 text-amber-700 border border-amber-200/80'}">${isMine ? 'In My Custody' : 'Checked Out'}</span>`;
+          btn = isMine
+            ? `<button onclick="openActionModal('${item.id}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm shadow-emerald-600/20 transition">Return</button>`
+            : `<button onclick="openActionModal('${item.id}')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold transition">Details</button>`;
+          subInfo = `<div class="mt-2.5 pt-2.5 border-t border-slate-100 text-xs text-slate-500 flex justify-between gap-2"><span>Holder: <strong class="text-slate-700">${item.holder}</strong></span></div>`;
+        } else if (item.status === "PENDING_IN") {
+          accentBar = "border-l-4 border-l-indigo-500";
+          badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80"><i class="fa-solid fa-clipboard-check mr-1"></i>Pending Return</span>`;
+          btn = canApprove(auth.role)
+            ? `<button onclick="switchTab('approvals')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">Verify</button>`
+            : `<button onclick="openActionModal('${item.id}')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">Verifying</button>`;
+          subInfo = `<div class="mt-2.5 pt-2.5 border-t border-slate-100 text-xs text-indigo-700 flex justify-between gap-2"><span>Returned by: <strong>${item.holder}</strong></span><span class="text-slate-400">${item.requestTime}</span></div>`;
+        }
+
+        listEl.innerHTML += `
+          <div class="card-surface ${accentBar} p-4 rounded-2xl transition">
+            <div class="flex items-center justify-between gap-3">
+              <div onclick="openActionModal('${item.id}')" class="space-y-1.5 cursor-pointer flex-1 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">${item.category}</span>
+                  ${badge}
+                </div>
+                <h3 class="font-bold text-sm sm:text-base text-slate-900 truncate">${item.name}</h3>
+                <div class="text-xs text-slate-500 flex items-center gap-3 flex-wrap">
+                  <span>${dongleSummary}</span>
+                  <span class="text-blue-600 font-semibold hover:underline">View ${comps.length} items</span>
+                </div>
+              </div>
+              <div class="shrink-0">${btn}</div>
+            </div>
+            ${subInfo}
+          </div>
+        `;
+      });
+
+      document.getElementById("approval-count-label").innerText = `${pendingItems.length} request(s)`;
+      const appList = document.getElementById("approval-list");
+      appList.innerHTML = pendingItems.length ? "" : `<div class="card-surface rounded-2xl p-9 text-center text-sm text-slate-400"><i class="fa-solid fa-check-double text-2xl text-emerald-400 mb-2 block"></i>No pending requests awaiting approval.</div>`;
+
+      pendingItems.forEach(item => {
+        const isOut = item.status === "PENDING_OUT";
+        const compBadges = (item.components || []).map(c => `<span class="inline-block bg-slate-50 border border-slate-200 rounded-lg px-2 py-0.5 text-[11px] font-mono">${c.item}: <strong>${c.code}</strong></span>`).join(" ");
+
+        const actionButtons = canApprove(auth.role)
+          ? `<div class="grid grid-cols-2 gap-2.5 pt-2">
+               <button onclick="rejectRequest('${item.id}')" class="py-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">
+                 <i class="fa-solid fa-xmark mr-1"></i> Reject
+               </button>
+               <button onclick="approveRequest('${item.id}')" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                 <i class="fa-solid fa-check mr-1"></i> ${isOut ? 'Approve Check-Out' : 'Verify Return'}
+               </button>
+             </div>`
+          : `<div class="pt-2 text-[11px] text-slate-500 italic bg-slate-50 p-2.5 rounded-xl text-center border border-slate-100">
+               🔒 Awaiting Admin / Assist Admin approval (email notification sent to Outlook).
+             </div>`;
+
+        appList.innerHTML += `
+          <div class="card-surface p-4 rounded-2xl border-2 ${isOut ? 'border-purple-200/80' : 'border-indigo-200/80'} space-y-2.5">
+            <div class="flex justify-between items-start gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isOut ? 'bg-purple-100 text-purple-700' : 'bg-indigo-100 text-indigo-700'}">
+                ${isOut ? '📤 CHECK-OUT REQUEST' : '📥 RETURN VERIFICATION'}
+              </span>
+              <span class="text-[11px] text-slate-400">${item.requestTime}</span>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-slate-500">${item.category}</div>
+              <h3 class="font-extrabold text-base text-slate-900">${item.name}</h3>
+            </div>
+            <div class="flex flex-wrap gap-1.5">${compBadges}</div>
+            <div class="bg-slate-50/90 p-3 rounded-xl text-xs space-y-1 text-slate-600 border border-slate-100">
+              <div>Member: <strong class="text-slate-800">${item.holder}</strong></div>
+              
+              <div>Notes / Condition: <span class="text-slate-800 font-medium">${item.note}</span></div>
+            </div>
+            ${actionButtons}
+          </div>
+        `;
+      });
+
+      const histEl = document.getElementById("history-list");
+      histEl.innerHTML = historyLogs.length ? "" : `<div class="card-surface rounded-2xl p-9 text-center text-sm text-slate-400">No verified history records yet.</div>`;
+      historyLogs.forEach(log => {
+        const isOut = log.action.includes("CHECK-OUT");
+        const isReject = log.action.includes("REJECTED");
+        histEl.innerHTML += `
+          <div class="card-surface p-3.5 rounded-2xl flex items-start gap-3 text-xs">
+            <div class="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center font-bold ${isReject ? 'bg-rose-100 text-rose-600' : isOut ? 'bg-blue-100 text-blue-600' : 'bg-emerald-100 text-emerald-600'}">
+              <i class="fa-solid ${isReject ? 'fa-ban' : isOut ? 'fa-arrow-up-right-from-square' : 'fa-check-double'}"></i>
+            </div>
+            <div class="flex-1 space-y-0.5 min-w-0">
+              <div class="flex justify-between items-center gap-2">
+                <span class="font-bold truncate ${isReject ? 'text-rose-600' : isOut ? 'text-blue-700' : 'text-emerald-700'}">${log.action} • ${log.itemName}</span>
+                <span class="text-slate-400 text-[11px] shrink-0">${log.time}</span>
+              </div>
+              <div class="text-slate-500">Category: <span class="font-medium text-slate-700">${log.category}</span></div>
+              <div class="text-slate-500">Member: <span class="font-medium text-slate-700">${log.user}</span></div>
+              <div class="text-slate-500">Verified by: <span class="font-medium text-purple-700">${log.approver}</span></div>
+              ${log.note ? `<div class="text-slate-400 italic">"${log.note}"</div>` : ""}
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    function openActionModal(id) {
+      selectedItemId = id;
+      const item = items.find(i => i.id === id);
+      const auth = getAuth();
+
+      document.getElementById("modal-title").innerText = item.name;
+      document.getElementById("modal-id").innerText = `Group: ${item.category}`;
+
+      const compList = document.getElementById("modal-components-list");
+      compList.innerHTML = (item.components || []).map(c => `
+        <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <span class="font-medium text-slate-700">${c.item}</span>
+          <span class="font-mono font-semibold text-slate-900 bg-white px-2.5 py-0.5 rounded-lg border border-slate-200">${c.code}</span>
+        </div>
+      `).join("");
+
+      const badge = document.getElementById("modal-badge");
+      const infoBox = document.getElementById("modal-info-box");
+      const outForm = document.getElementById("checkout-form");
+      const inForm = document.getElementById("checkin-form");
+
+      outForm.classList.add("hidden");
+      inForm.classList.add("hidden");
+
+      if (item.status === "AVAILABLE") {
+        badge.className = "inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 bg-emerald-100 text-emerald-700";
+        badge.innerText = "AVAILABLE FOR CHECK-OUT";
+        infoBox.innerHTML = `<div>Requester: <strong>${auth.name}</strong></div><div>Approvers: <strong>${ADMIN_NAME} & ${ASSIST_ADMIN_NAME}</strong></div>`;
+        if (auth.role === "ENG") {
+          outForm.classList.remove("hidden");
+        }
+      } else if (item.status === "BORROWED" && item.holder === auth.name) {
+        badge.className = "inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 bg-blue-100 text-blue-700";
+        badge.innerText = "CURRENTLY IN YOUR CUSTODY";
+        infoBox.innerHTML = `<div>Approved by: <strong>${item.approver}</strong></div>`;
+        inForm.classList.remove("hidden");
+      } else {
+        badge.className = "inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 bg-amber-100 text-amber-700";
+        badge.innerText = "STATUS DETAILS";
+        infoBox.innerHTML = `
+          <div>Status: <strong>${item.status}</strong></div>
+          <div>Member: <strong>${item.holder || 'None'}</strong></div>
+          <div>Notes: <strong>${item.note || 'None'}</strong></div>
+        `;
+      }
+
+      document.getElementById("actionModal").classList.remove("hidden");
+      document.getElementById("actionModal").classList.add("flex");
+    }
+
+    function closeModal(modalId) {
+      document.getElementById(modalId).classList.add("hidden");
+      document.getElementById(modalId).classList.remove("flex");
+    }
+
+    function selectDuration(btn, val) {
+      selectedDuration = val;
+      document.querySelectorAll(".dur-btn").forEach(b => {
+        b.className = "dur-btn border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium py-2.5 rounded-xl transition";
+      });
+      btn.className = "dur-btn border-2 border-blue-600 bg-blue-50 text-blue-700 text-xs font-bold py-2.5 rounded-xl transition";
+    }
+
+    async function submitCheckoutRequest() {
+      const note = document.getElementById("checkout-note").value.trim();
+      if (!note) {
+        alert("Please enter the machine or purpose of use for approval.");
+        return;
+      }
+      const item = items.find(i => i.id === selectedItemId);
+      if (!item) return;
+
+      if (item.status !== "AVAILABLE") {
+        showToast("Unavailable", `${item.name} is currently ${item.status} by ${item.holder || "someone"}.`);
+        return;
+      }
+
+      const auth = getAuth();
+
+      if (isApiConfigured) {
+        const btn = document.getElementById("btn-submit-out");
+        btn.disabled = true;
+        btn.innerText = "SENDING REQUEST...";
+        const res = await callApi({
+          action: "checkout_request",
+          id: item.id,
+          holder: auth.name,
+          due: selectedDuration,
+          note
+        });
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> REQUEST CHECK-OUT & NOTIFY ADMIN`;
+        if (!res || !res.ok) return;
+      } else {
+        item.status = "PENDING_OUT";
+        item.holder = auth.name;
+        item.due = selectedDuration;
+        item.requestTime = getNowString();
+        item.note = note;
+        renderAll();
+      }
+
+      document.getElementById("checkout-note").value = "";
+      closeModal("actionModal");
+      showToast("Email Sent to Approvers!", `${auth.name} requested ${item.name}. Admin & Assist Admin notified via Outlook.`);
+    }
+
+    async function submitCheckinRequest() {
+      const item = items.find(i => i.id === selectedItemId);
+      const cond = document.getElementById("checkin-condition").value;
+      const note = document.getElementById("checkin-note").value.trim();
+      const fullNote = `${cond}${note ? ' (' + note + ')' : ''}`;
+
+      if (isApiConfigured) {
+        const btn = document.getElementById("btn-submit-in");
+        btn.disabled = true;
+        btn.innerText = "SUBMITTING...";
+        const res = await callApi({
+          action: "checkin_request",
+          id: item.id,
+          note: fullNote
+        });
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> SUBMIT RETURN & REQUEST VERIFICATION`;
+        if (!res || !res.ok) return;
+      } else {
+        item.status = "PENDING_IN";
+        item.requestTime = getNowString();
+        item.note = fullNote;
+        renderAll();
+      }
+
+      document.getElementById("checkin-note").value = "";
+      closeModal("actionModal");
+      showToast("Return Alert Sent!", `Approvers notified to inspect and verify return of ${item.name}.`);
+    }
+
+    let pendingPinContext = null;
+
+    function openSettingsModal() {
+      document.getElementById("apiUrlInput").value = API_URL || "";
+      document.getElementById("settingsModal").classList.remove("hidden");
+      document.getElementById("settingsModal").classList.add("flex");
+    }
+
+    function saveApiUrl() {
+      const url = document.getElementById("apiUrlInput").value.trim();
+      API_URL = url;
+      localStorage.setItem("toolkit_api_url", url);
+      closeModal("settingsModal");
+      document.getElementById("api-warning").classList.toggle("hidden", isApiConfigured());
+      loadFromSheet(true);
+    }
+
+    function openPinModal(type, id) {
+      const item = items.find(i => i.id === id);
+      pendingPinContext = { type, id };
+      const isApprove = type === "approve";
+      document.getElementById("pin-badge").className = `inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 ${isApprove ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`;
+      document.getElementById("pin-badge").innerText = isApprove ? "APPROVE REQUEST" : "REJECT REQUEST";
+      document.getElementById("pin-title").innerText = item ? item.name : "Admin PIN";
+      document.getElementById("pin-subtitle").innerText = isApprove ? "Enter Admin PIN (1234) to approve" : "Enter Admin PIN (1234) to reject";
+      const btn = document.getElementById("pin-confirm-btn");
+      btn.className = `py-2.5 rounded-xl text-white text-xs font-bold shadow-sm transition ${isApprove ? "bg-emerald-600 hover:bg-emerald-700" : "bg-rose-600 hover:bg-rose-700"}`;
+      btn.innerText = isApprove ? "Approve" : "Reject";
+      const input = document.getElementById("pinInput");
+      input.value = "";
+      document.getElementById("pinModal").classList.remove("hidden");
+      document.getElementById("pinModal").classList.add("flex");
+      setTimeout(() => input.focus(), 80);
+    }
+
+    function closePinModal() {
+      pendingPinContext = null;
+      closeModal("pinModal");
+    }
+
+    async function confirmPinAction() {
+      if (!pendingPinContext) return;
+      const { type, id } = pendingPinContext;
+      const pin = document.getElementById("pinInput").value.trim();
+      if (!pin) {
+        showToast("PIN Required", "Please enter Admin PIN (default: 1234).");
+        return;
+      }
+      closePinModal();
+      const auth = getAuth();
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+
+      if (isApiConfigured()) {
+        const res = await callApi({ action: type, id, approver: auth.name, pin });
+        if (!res || !res.ok) return;
+      } else {
+        const now = getNowString();
+        if (type === "approve") {
+          if (item.status === "PENDING_OUT") {
+            item.status = "BORROWED";
+            item.approver = auth.name;
+            historyLogs.unshift({ time: now, action: "CHECK-OUT APPROVED", category: item.category, itemName: item.name, user: item.holder, approver: auth.name, note: item.note });
+          } else if (item.status === "PENDING_IN") {
+            historyLogs.unshift({ time: now, action: "RETURN VERIFIED", category: item.category, itemName: item.name, user: item.holder, approver: auth.name, note: item.note });
+            item.status = "AVAILABLE"; item.holder = ""; item.due = ""; item.requestTime = ""; item.note = ""; item.approver = "";
+          }
+        } else {
+          if (item.status === "PENDING_OUT") {
+            historyLogs.unshift({ time: now, action: "CHECK-OUT REJECTED", category: item.category, itemName: item.name, user: item.holder, approver: auth.name, note: item.note });
+            item.status = "AVAILABLE"; item.holder = ""; item.due = ""; item.note = "";
+          } else if (item.status === "PENDING_IN") {
+            item.status = "BORROWED";
+          }
+        }
+        renderAll();
+      }
+      showToast(type === "approve" ? "Approved" : "Rejected", `${item.name} updated by ${auth.name}.`);
+    }
+
+    function approveRequest(id) { openPinModal("approve", id); }
+    function rejectRequest(id) { openPinModal("reject", id); }
+
+    let qrScanner = null;
+
+    function openScanSimulator() {
+      const list = document.getElementById("qr-quick-list");
+      list.innerHTML = "";
+      items.forEach(item => {
+        list.innerHTML += `
+          <button onclick="closeScanModal(); openActionModal('${item.id}')" class="w-full p-3 rounded-xl border border-slate-200 hover:border-blue-500 hover:bg-blue-50/40 flex items-center justify-between text-left transition">
+            <div>
+              <div class="text-xs font-bold text-slate-800">${item.name} <span class="text-[10px] font-normal text-slate-400">(${item.category})</span></div>
+              <div class="text-[11px] text-slate-500">Status: ${item.status}</div>
+            </div>
+            <i class="fa-solid fa-chevron-right text-slate-400 text-xs"></i>
+          </button>
+        `;
+      });
+      document.getElementById("scanModal").classList.remove("hidden");
+      document.getElementById("scanModal").classList.add("flex");
+
+      if (!qrScanner && window.Html5Qrcode) {
+        qrScanner = new Html5Qrcode("qrReader");
+        qrScanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 180, height: 180 } },
+          decodedText => {
+            const code = decodedText.trim();
+            closeScanModal();
+            const exact = items.find(i => i.id.toLowerCase() === code.toLowerCase() || i.name.toLowerCase() === code.toLowerCase());
+            if (exact) openActionModal(exact.id);
+            else { document.getElementById("searchInput").value = code; switchTab("inventory"); renderAll(); }
+            showToast("QR Scanned", `Detected: ${code}`);
+          },
+          () => {}
+        ).catch(() => {});
+      }
+    }
+
+    function closeScanModal() {
+      closeModal("scanModal");
+      if (qrScanner) {
+        qrScanner.stop().then(() => { qrScanner.clear(); qrScanner = null; }).catch(() => { qrScanner = null; });
+      }
+    }
+
+    function applyManualQr() {
+      const code = document.getElementById("manualQrInput").value.trim();
+      if (!code) return;
+      closeScanModal();
+      const exact = items.find(i => i.id.toLowerCase() === code.toLowerCase() || i.name.toLowerCase() === code.toLowerCase());
+      if (exact) openActionModal(exact.id);
+      else { document.getElementById("searchInput").value = code; switchTab("inventory"); renderAll(); }
+    }
+
+    loadFromSheet(false);
+  </script>
+</body>
+</html>
