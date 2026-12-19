@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Toolkit Management System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .header-gradient {
+      background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+    }
+    .stat-card {
+      background: #ffffff;
+      border-radius: 18px;
+      box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      border: 1px solid rgba(226, 232, 240, 0.8);
+    }
+    .stat-card-pending {
+      background: linear-gradient(135deg, #ffffff 0%, #faf5ff 100%);
+      border: 1px solid #f3e8ff;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .bottom-nav {
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.06);
+      border-top: 1px solid #e2e8f0;
+    }
+    .qr-fab {
+      background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+      box-shadow: 0 8px 20px -4px rgba(37, 99, 235, 0.55);
+    }
+    .safe-pb {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP HEADER (Navy like v3) -->
+  <header class="header-gradient text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-lg mx-auto px-4 pt-3 pb-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shrink-0 shadow-inner">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="font-bold text-sm leading-tight truncate tracking-tight">TOOLKIT</div>
+          <div class="text-[11px] text-slate-300 truncate">CMM • VMM • FORM</div>
+        </div>
+      </div>
+
+      <!-- User Selector Pill -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div class="relative">
+          <select id="userSelect" onchange="onUserChange()" class="appearance-none bg-slate-800/90 hover:bg-slate-700 border border-slate-600/80 text-white text-xs font-medium rounded-full pl-3 pr-7 py-2 max-w-[140px] truncate focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">-- Chọn tên --</option>
+          </select>
+          <svg class="w-3.5 h-3.5 text-slate-300 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </div>
+
+        <button onclick="openSettingsModal()" title="API URL" class="w-9 h-9 rounded-full bg-slate-800/90 border border-slate-600/80 flex items-center justify-center hover:bg-slate-700 active:scale-95 transition">
+          <svg class="w-4 h-4 text-slate-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+        </button>
+
+        <button id="syncBtn" onclick="syncData()" title="Sync" class="w-9 h-9 rounded-full bg-slate-800/90 border border-slate-600/80 flex items-center justify-center hover:bg-slate-700 active:scale-95 transition">
+          <svg id="syncIcon" class="w-4 h-4 text-slate-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Active Role Banner (like v3) -->
+    <div id="roleBanner" class="bg-slate-900/70 border-t border-slate-700/60 px-4 py-2 text-[11px] text-slate-200">
+      <div class="max-w-lg mx-auto leading-snug text-center" id="roleBannerText">
+        Vui lòng chọn thành viên để bắt đầu • Đồng bộ: <span id="syncStatusText">Chưa kết nối</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-lg w-full mx-auto px-4 pt-4 pb-28">
+
+    <!-- VIEW 1: TOOLKITS -->
+    <section id="view-toolkits" class="space-y-4">
+      <!-- 2x2 KPI Cards -->
+      <div class="grid grid-cols-2 gap-3">
+        <div onclick="setStatusFilter('AVAILABLE')" class="stat-card p-4 flex items-center justify-between cursor-pointer active:scale-[0.98] transition">
+          <div>
+            <div class="text-[11px] font-bold tracking-wider text-slate-500 uppercase">AVAILABLE</div>
+            <div id="statAvailable" class="text-2xl font-extrabold text-emerald-600 mt-1">0</div>
+          </div>
+          <div class="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+            </svg>
+          </div>
+        </div>
+
+        <div onclick="setStatusFilter('PENDING')" class="stat-card stat-card-pending p-4 flex items-center justify-between cursor-pointer active:scale-[0.98] transition">
+          <div>
+            <div class="text-[11px] font-bold tracking-wider text-purple-600 uppercase">PENDING</div>
+            <div id="statPending" class="text-2xl font-extrabold text-purple-600 mt-1">0</div>
+          </div>
+          <div class="w-10 h-10 rounded-full bg-purple-100/80 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+          </div>
+        </div>
+
+        <div onclick="setStatusFilter('BORROWED')" class="stat-card p-4 flex items-center justify-between cursor-pointer active:scale-[0.98] transition">
+          <div>
+            <div class="text-[11px] font-bold tracking-wider text-slate-500 uppercase">IN USE</div>
+            <div id="statInUse" class="text-2xl font-extrabold text-amber-600 mt-1">0</div>
+          </div>
+          <div class="w-10 h-10 rounded-full bg-amber-50 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+            </svg>
+          </div>
+        </div>
+
+        <div onclick="setStatusFilter('MINE')" class="stat-card p-4 flex items-center justify-between cursor-pointer active:scale-[0.98] transition">
+          <div>
+            <div class="text-[11px] font-bold tracking-wider text-slate-500 uppercase">MY TOOLKITS</div>
+            <div id="statMine" class="text-2xl font-extrabold text-blue-600 mt-1">0</div>
+          </div>
+          <div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search & Chips Card -->
+      <div class="stat-card p-3.5 space-y-3">
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          <input id="searchInput" type="text" oninput="renderItems()" placeholder="Search toolkit (e.g., CMM0049, QV/QS, Dongle)" class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition" />
+        </div>
+
+        <!-- Status Chips -->
+        <div id="statusChips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+        <!-- Group Chips -->
+        <div id="groupChips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+      </div>
+
+      <!-- Toolkit List -->
+      <div id="itemsList" class="space-y-3"></div>
+    </section>
+
+    <!-- VIEW 2: APPROVALS -->
+    <section id="view-approvals" class="hidden space-y-3">
+      <div class="stat-card p-4 flex items-center justify-between">
+        <div>
+          <h2 class="font-bold text-base text-slate-900">Yêu cầu chờ duyệt</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Duyệt mượn / trả bằng mã PIN Admin (mặc định: 1234)</p>
+        </div>
+        <span id="approvalBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-700">0</span>
+      </div>
+      <div id="approvalsList" class="space-y-3"></div>
+    </section>
+
+    <!-- VIEW 3: HISTORY -->
+    <section id="view-history" class="hidden space-y-3">
+      <div class="stat-card p-4 flex items-center justify-between">
+        <div>
+          <h2 class="font-bold text-base text-slate-900">Lịch sử giao dịch</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Tự động đồng bộ từ tab History trên Google Sheets</p>
+        </div>
+        <button onclick="syncData()" class="text-xs font-semibold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-lg">Làm mới</button>
+      </div>
+      <div id="historyList" class="space-y-2.5"></div>
+    </section>
+  </main>
+
+  <!-- BOTTOM NAVIGATION (like v3 with floating SCAN QR) -->
+  <nav class="bottom-nav fixed bottom-0 inset-x-0 z-30 safe-pb">
+    <div class="max-w-lg mx-auto px-6 h-16 flex items-center justify-between relative">
+      <button onclick="switchTab('toolkits')" id="nav-toolkits" class="flex flex-col items-center justify-center gap-0.5 w-16 text-blue-600">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+        </svg>
+        <span class="text-[11px] font-semibold">Toolkits</span>
+      </button>
+
+      <!-- Floating SCAN QR button -->
+      <button onclick="openScannerModal()" class="qr-fab -mt-7 w-16 h-16 rounded-2xl text-white flex flex-col items-center justify-center gap-0.5 active:scale-95 transition">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/>
+        </svg>
+        <span class="text-[9px] font-extrabold tracking-wide uppercase">SCAN QR</span>
+      </button>
+
+      <div class="flex items-center gap-5">
+        <button onclick="switchTab('approvals')" id="nav-approvals" class="relative flex flex-col items-center justify-center gap-0.5 w-16 text-slate-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+          </svg>
+          <span class="text-[11px] font-semibold">Approvals</span>
+          <span id="navApprovalDot" class="hidden absolute top-0 right-2.5 w-4 h-4 rounded-full bg-purple-600 text-white text-[9px] font-bold flex items-center justify-center">0</span>
+        </button>
+
+        <button onclick="switchTab('history')" id="nav-history" class="flex flex-col items-center justify-center gap-0.5 w-16 text-slate-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <span class="text-[11px] font-semibold">History</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- MODAL: SETTINGS (API URL) -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900">Cấu hình API URL (/exec)</h3>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Google Apps Script Web App URL</label>
+        <input id="apiUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        <p class="text-[11px] text-slate-500 mt-1.5">Mẹo: Dán cứng link vào biến <code>DEFAULT_API_URL</code> trong file HTML để 6 thành viên không cần nhập lại.</p>
+      </div>
+      <div class="flex gap-2 justify-end">
+        <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100">Đóng</button>
+        <button onclick="saveApiUrl()" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700">Lưu &amp; Sync</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: QR SCANNER -->
+  <div id="scannerModal" class="hidden fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-bold text-sm text-slate-900">Quét mã QR Toolkit</h3>
+        <button onclick="closeScannerModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div id="qrReader" class="rounded-xl overflow-hidden bg-slate-100 min-h-[220px]"></div>
+        <div class="text-xs text-slate-500 text-center">Hướng camera vào mã QR của bộ toolkit hoặc nhập tay bên dưới</div>
+        <div class="flex gap-2">
+          <input id="manualQrInput" type="text" placeholder="VD: CMM0049" class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-sm uppercase" />
+          <button onclick="applyManualQr()" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold">Tìm</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg"></div>
+
+  <script>
+    // Dán link /exec của bạn vào đây để mọi người mở lên tự đồng bộ ngay
+    const DEFAULT_API_URL = "";
+
+    let state = {
+      apiUrl: localStorage.getItem("toolkit_api_url") || DEFAULT_API_URL,
+      users: [],
+      items: [],
+      historyLogs: [],
+      currentUser: localStorage.getItem("toolkit_current_user") || "",
+      statusFilter: "ALL",
+      groupFilter: "ALL",
+      activeTab: "toolkits",
+      qrScanner: null
+    };
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = `fixed top-24 left-1/2 -translate-x-1/2 z-50 text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg transition ${isError ? "bg-rose-600 text-white" : "bg-slate-900 text-white"}`;
+      el.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add("hidden"), 2800);
+    }
+
+    function openSettingsModal() {
+      document.getElementById("apiUrlInput").value = state.apiUrl || "";
+      document.getElementById("settingsModal").classList.remove("hidden");
+    }
+
+    function closeSettingsModal() {
+      document.getElementById("settingsModal").classList.add("hidden");
+    }
+
+    function saveApiUrl() {
+      const url = document.getElementById("apiUrlInput").value.trim();
+      state.apiUrl = url;
+      localStorage.setItem("toolkit_api_url", url);
+      closeSettingsModal();
+      syncData();
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ["toolkits", "approvals", "history"].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById(`nav-${t}`);
+        if (btn) {
+          btn.classList.toggle("text-blue-600", t === tab);
+          btn.classList.toggle("text-slate-400", t !== tab);
+        }
+      });
+      if (tab === "approvals") renderApprovals();
+      if (tab === "history") renderHistory();
+    }
+
+    async function syncData() {
+      if (!state.apiUrl) {
+        document.getElementById("syncStatusText").textContent = "Chưa có API URL";
+        openSettingsModal();
+        return;
+      }
+      const icon = document.getElementById("syncIcon");
+      icon.classList.add("animate-spin");
+      try {
+        const res = await fetch(`${state.apiUrl}?t=${Date.now()}`, { method: "GET" });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "API trả về ok:false");
+        state.users = Array.isArray(data.users) ? data.users : [];
+        state.items = Array.isArray(data.items) ? data.items : [];
+        state.historyLogs = Array.isArray(data.historyLogs) ? data.historyLogs : [];
+        const timeStr = new Date().toLocaleTimeString("vi-VN", { hour12: false });
+        document.getElementById("syncStatusText").textContent = `${state.items.length} bộ • ${timeStr}`;
+        populateUsers();
+        renderAll();
+        showToast(`Đã đồng bộ ${state.items.length} bộ`);
+      } catch (err) {
+        document.getElementById("syncStatusText").textContent = "Lỗi đồng bộ";
+        showToast("Lỗi sync: " + err.message, true);
+      } finally {
+        icon.classList.remove("animate-spin");
+      }
+    }
+
+    function populateUsers() {
+      const sel = document.getElementById("userSelect");
+      const activeUsers = state.users.filter(u => String(u.active).toUpperCase() !== "FALSE");
+      sel.innerHTML = `<option value="">-- Chọn tên --</option>` + activeUsers.map(u =>
+        `<option value="${escapeHtml(u.name)}" ${u.name === state.currentUser ? "selected" : ""}>${escapeHtml(u.name)}</option>`
+      ).join("");
+      updateRoleBanner();
+    }
+
+    function onUserChange() {
+      state.currentUser = document.getElementById("userSelect").value;
+      localStorage.setItem("toolkit_current_user", state.currentUser);
+      updateRoleBanner();
+      renderAll();
+    }
+
+    function getCurrentUserObj() {
+      return state.users.find(u => u.name === state.currentUser) || null;
+    }
+
+    function updateRoleBanner() {
+      const el = document.getElementById("roleBannerText");
+      const user = getCurrentUserObj();
+      const admins = state.users
+        .filter(u => ["MGR", "ADMIN", "ASSIST"].includes(String(u.role || "").toUpperCase()) && String(u.active).toUpperCase() !== "FALSE")
+        .map(u => u.name);
+      const adminText = admins.length ? ` • Duyệt: <b>${escapeHtml(admins.join(" & "))}</b>` : "";
+      if (!user) {
+        el.innerHTML = `Chọn thành viên ở góc trên để mượn/trả • Đồng bộ: <span id="syncStatusText">${escapeHtml(document.getElementById("syncStatusText")?.textContent || "Sẵn sàng")}</span>`;
+      } else {
+        const roleLabel = String(user.role || "ENG").toUpperCase() === "ENG" ? "ENGINEER" : String(user.role).toUpperCase();
+        el.innerHTML = `Active Role: <b class="text-blue-300">${escapeHtml(roleLabel)}</b>${adminText} • <span id="syncStatusText">${escapeHtml(document.getElementById("syncStatusText")?.textContent || "")}</span>`;
+      }
+    }
+
+    function setStatusFilter(status) {
+      state.statusFilter = status;
+      renderAll();
+    }
+
+    function setGroupFilter(group) {
+      state.groupFilter = group;
+      renderAll();
+    }
+
+    function getShortCategory(cat) {
+      const c = String(cat || "").toUpperCase();
+      if (c.includes("CMM")) return "CMM";
+      if (c.includes("VMM") || c.includes("QV") || c.includes("QS")) return "VMM";
+      if (c.includes("FORM")) return "FORM";
+      if (c.includes("HARD")) return "HARD";
+      return c.split(" ")[0] || "OTHER";
+    }
+
+    function renderAll() {
+      renderStats();
+      renderChips();
+      renderItems();
+      renderApprovals();
+      renderHistory();
+    }
+
+    function renderStats() {
+      const items = state.items;
+      const available = items.filter(i => i.status === "AVAILABLE").length;
+      const pending = items.filter(i => i.status === "PENDING_OUT" || i.status === "PENDING_IN").length;
+      const inUse = items.filter(i => i.status === "BORROWED").length;
+      const mine = state.currentUser ? items.filter(i => i.holder === state.currentUser && (i.status === "BORROWED" || i.status === "PENDING_IN" || i.status === "PENDING_OUT")).length : 0;
+
+      document.getElementById("statAvailable").textContent = available;
+      document.getElementById("statPending").textContent = pending;
+      document.getElementById("statInUse").textContent = inUse;
+      document.getElementById("statMine").textContent = mine;
+
+      const dot = document.getElementById("navApprovalDot");
+      const badge = document.getElementById("approvalBadge");
+      badge.textContent = pending;
+      if (pending > 0) {
+        dot.textContent = pending;
+        dot.classList.remove("hidden");
+      } else {
+        dot.classList.add("hidden");
+      }
+    }
+
+    function renderChips() {
+      const items = state.items;
+      const counts = {
+        ALL: items.length,
+        PENDING: items.filter(i => i.status === "PENDING_OUT" || i.status === "PENDING_IN").length,
+        AVAILABLE: items.filter(i => i.status === "AVAILABLE").length,
+        BORROWED: items.filter(i => i.status === "BORROWED").length
+      };
+      const statusDefs = [
+        { key: "ALL", label: `All (${counts.ALL})`, activeCls: "bg-slate-900 text-white", idleCls: "bg-slate-100 text-slate-700" },
+        { key: "PENDING", label: `Pending${counts.PENDING ? ` (${counts.PENDING})` : ""}`, activeCls: "bg-purple-600 text-white", idleCls: "bg-purple-50 text-purple-700 border border-purple-100" },
+        { key: "AVAILABLE", label: "Available", activeCls: "bg-emerald-600 text-white", idleCls: "bg-white text-slate-600 border border-slate-200" },
+        { key: "BORROWED", label: "Checked Out", activeCls: "bg-amber-500 text-white", idleCls: "bg-white text-slate-600 border border-slate-200" }
+      ];
+      document.getElementById("statusChips").innerHTML = statusDefs.map(d => {
+        const isActive = state.statusFilter === d.key;
+        return `<button onclick="setStatusFilter('${d.key}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${isActive ? d.activeCls : d.idleCls}">${d.label}</button>`;
+      }).join("");
+
+      const groupMap = {};
+      items.forEach(i => {
+        const g = getShortCategory(i.category);
+        groupMap[g] = (groupMap[g] || 0) + 1;
+      });
+      const groupKeys = Object.keys(groupMap).sort();
+      const groupChips = [{ key: "ALL", label: "All Groups" }, ...groupKeys.map(k => ({ key: k, label: `${k} (${groupMap[k]})` }))];
+      document.getElementById("groupChips").innerHTML = groupChips.map(g => {
+        const isActive = state.groupFilter === g.key;
+        return `<button onclick="setGroupFilter('${g.key}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${isActive ? "bg-blue-600 text-white shadow-sm" : "bg-slate-100 text-slate-600"}">${g.label}</button>`;
+      }).join("");
+    }
+
+    function getStatusBadge(status) {
+      const map = {
+        AVAILABLE: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        BORROWED: "bg-amber-50 text-amber-700 border-amber-200",
+        PENDING_OUT: "bg-purple-50 text-purple-700 border-purple-200",
+        PENDING_IN: "bg-blue-50 text-blue-700 border-blue-200"
+      };
+      return `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold border ${map[status] || "bg-slate-100 text-slate-600 border-slate-200"}">${escapeHtml(status)}</span>`;
+    }
+
+    function renderItems() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const list = state.items.filter(item => {
+        if (state.statusFilter === "AVAILABLE" && item.status !== "AVAILABLE") return false;
+        if (state.statusFilter === "PENDING" && !["PENDING_OUT", "PENDING_IN"].includes(item.status)) return false;
+        if (state.statusFilter === "BORROWED" && item.status !== "BORROWED") return false;
+        if (state.statusFilter === "MINE" && item.holder !== state.currentUser) return false;
+        if (state.groupFilter !== "ALL" && getShortCategory(item.category) !== state.groupFilter) return false;
+        if (q) {
+          const hay = [
+            item.id, item.name, item.category, item.holder, item.note,
+            ...(item.components || []).map(c => `${c.item} ${c.code}`)
+          ].join(" ").toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const el = document.getElementById("itemsList");
+      if (!list.length) {
+        el.innerHTML = `<div class="stat-card p-8 text-center text-sm text-slate-400">Không có bộ toolkit nào khớp bộ lọc.</div>`;
+        return;
+      }
+
+      el.innerHTML = list.map(item => {
+        const comps = (item.components || []).map(c => `
+          <div class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100 last:border-b-0">
+            <span class="text-slate-600 truncate">${escapeHtml(c.item || "")}</span>
+            <span class="font-mono text-[11px] text-slate-500 shrink-0">${escapeHtml(c.code || "-")}</span>
+          </div>
+        `).join("");
+
+        let actionHtml = "";
+        if (item.status === "AVAILABLE") {
+          actionHtml = `<button onclick="requestAction('REQUEST_OUT', '${escapeAttr(item.id)}')" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm active:scale-[0.98] transition">Đăng ký mượn</button>`;
+        } else if (item.status === "BORROWED" && item.holder === state.currentUser) {
+          actionHtml = `<button onclick="requestAction('REQUEST_IN', '${escapeAttr(item.id)}')" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm active:scale-[0.98] transition">Đăng ký trả</button>`;
+        } else if (item.status === "BORROWED") {
+          actionHtml = `<div class="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">Đang giữ bởi: <b>${escapeHtml(item.holder || "-")}</b></div>`;
+        } else if (item.status === "PENDING_OUT" || item.status === "PENDING_IN") {
+          actionHtml = `<div class="text-xs text-purple-700 bg-purple-50 border border-purple-100 rounded-xl px-3 py-2">Chờ duyệt (${item.status === "PENDING_OUT" ? "Mượn" : "Trả"}): <b>${escapeHtml(item.holder || "-")}</b></div>`;
+        }
+
+        return `
+          <div class="stat-card p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-bold text-slate-900 text-sm truncate">${escapeHtml(item.name || item.id)}</div>
+                <div class="text-[11px] font-medium text-slate-400 mt-0.5">${escapeHtml(item.category || "")}</div>
+              </div>
+              ${getStatusBadge(item.status)}
+            </div>
+            ${comps ? `<div class="bg-slate-50 rounded-xl px-3 py-1.5 border border-slate-100">${comps}</div>` : ""}
+            ${item.note ? `<div class="text-[11px] text-slate-500 italic">Ghi chú: ${escapeHtml(item.note)}</div>` : ""}
+            ${actionHtml}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderApprovals() {
+      const pending = state.items.filter(i => i.status === "PENDING_OUT" || i.status === "PENDING_IN");
+      const el = document.getElementById("approvalsList");
+      if (!pending.length) {
+        el.innerHTML = `<div class="stat-card p-8 text-center text-sm text-slate-400">Không có yêu cầu nào đang chờ duyệt.</div>`;
+        return;
+      }
+      el.innerHTML = pending.map(item => `
+        <div class="stat-card p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-bold text-slate-900 text-sm">${escapeHtml(item.name || item.id)}</div>
+              <div class="text-xs text-slate-500 mt-0.5">Người yêu cầu: <b class="text-slate-800">${escapeHtml(item.holder || "-")}</b></div>
+              <div class="text-[11px] text-purple-600 font-semibold mt-0.5">${item.status === "PENDING_OUT" ? "Yêu cầu MƯỢN" : "Yêu cầu TRẢ"}</div>
+            </div>
+            ${getStatusBadge(item.status)}
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="approveAction('REJECT', '${escapeAttr(item.id)}')" class="py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold active:scale-[0.98]">Từ chối</button>
+            <button onclick="approveAction('APPROVE', '${escapeAttr(item.id)}')" class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-sm active:scale-[0.98]">Duyệt</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderHistory() {
+      const el = document.getElementById("historyList");
+      if (!state.historyLogs.length) {
+        el.innerHTML = `<div class="stat-card p-8 text-center text-sm text-slate-400">Chưa có lịch sử giao dịch nào.</div>`;
+        return;
+      }
+      el.innerHTML = state.historyLogs.slice(0, 60).map(log => `
+        <div class="stat-card p-3.5 flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="font-semibold text-xs text-slate-900 truncate">${escapeHtml(log.itemName || "")} <span class="text-slate-400 font-normal">• ${escapeHtml(log.action || "")}</span></div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(log.user || "")} ${log.approver ? `(Duyệt: ${escapeHtml(log.approver)})` : ""}</div>
+            ${log.note ? `<div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(log.note)}</div>` : ""}
+          </div>
+          <div class="text-right shrink-0 text-[10px] text-slate-400 font-mono">
+            <div>${escapeHtml(log.date || "")}</div>
+            <div>${escapeHtml(log.time || "")}</div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function requestAction(action, itemId) {
+      if (!state.currentUser) {
+        showToast("Vui lòng chọn tên thành viên ở góc trên!", true);
+        return;
+      }
+      const note = prompt("Nhập ghi chú (có thể bỏ trống):", "");
+      if (note === null) return;
+      await sendPost({ action, itemId, user: state.currentUser, note });
+    }
+
+    async function approveAction(decision, itemId) {
+      if (!state.currentUser) {
+        showToast("Vui lòng chọn tên người duyệt ở góc trên!", true);
+        return;
+      }
+      const pin = prompt("Nhập mã PIN Admin (mặc định 1234):", "");
+      if (!pin) return;
+      await sendPost({ action: decision, itemId, approver: state.currentUser, pin });
+    }
+
+    async function sendPost(payload) {
+      try {
+        const res = await fetch(state.apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Thao tác thất bại");
+        showToast(data.message || "Đã cập nhật thành công!");
+        await syncData();
+      } catch (err) {
+        showToast("Lỗi: " + err.message, true);
+      }
+    }
+
+    function openScannerModal() {
+      document.getElementById("scannerModal").classList.remove("hidden");
+      if (!state.qrScanner && window.Html5Qrcode) {
+        state.qrScanner = new Html5Qrcode("qrReader");
+        state.qrScanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 200, height: 200 } },
+          decodedText => {
+            closeScannerModal();
+            document.getElementById("searchInput").value = decodedText.trim();
+            switchTab("toolkits");
+            renderItems();
+            showToast(`Đã quét: ${decodedText.trim()}`);
+          },
+          () => {}
+        ).catch(() => {});
+      }
+    }
+
+    function closeScannerModal() {
+      document.getElementById("scannerModal").classList.add("hidden");
+      if (state.qrScanner) {
+        state.qrScanner.stop().then(() => {
+          state.qrScanner.clear();
+          state.qrScanner = null;
+        }).catch(() => { state.qrScanner = null; });
+      }
+    }
+
+    function applyManualQr() {
+      const val = document.getElementById("manualQrInput").value.trim();
+      if (!val) return;
+      closeScannerModal();
+      document.getElementById("searchInput").value = val;
+      switchTab("toolkits");
+      renderItems();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+    function escapeAttr(str) {
+      return String(str ?? "").replace(/'/g, "\'");
+    }
+
+    // Auto sync on load if API URL is present
+    if (state.apiUrl) {
+      syncData();
+    } else {
+      renderAll();
+    }
+  </script>
+</body>
+</html>
