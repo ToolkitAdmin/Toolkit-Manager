@@ -365,7 +365,7 @@
     </div>
   </div>
 
-    <!-- QR Scan Simulator Modal -->
+  <!-- QR Scan Simulator Modal -->
   <div id="scanModal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
     <div class="modal-anim bg-white w-full max-w-sm rounded-3xl p-5 space-y-4 text-center shadow-2xl border border-slate-100">
       <div class="w-12 h-12 bg-blue-50 text-blue-600 border border-blue-100 rounded-2xl flex items-center justify-center mx-auto text-xl">
@@ -386,14 +386,11 @@
   </div>
 
   <script>
-    // =========================================================================
-    // ĐÃ GIỮ NGUYÊN LINK WEB APP (/exec) CỦA BẠN
-    // =========================================================================
     const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbzUFzJAYOhKzn7_0bOZ5jb7nat7Cz2tZ6QIPXZgF8IDtaVwFJiFYbVYzwjXCaF7w4mn/exec";
     let API_URL = localStorage.getItem("toolkit_api_url") || DEFAULT_API_URL;
     const ADMIN_NAME = "Nguyen Huu Khanh";
     const ASSIST_ADMIN_NAME = "Tran Nhat Cuong";
-    const isApiConfigured = () => API_URL && !API_URL.includes("YOUR_DEPLOY_ID");
+    const isApiConfigured = () => Boolean(API_URL && !API_URL.includes("YOUR_DEPLOY_ID"));
 
     const DEFAULT_ITEMS = [
       { id: "CMM0049", name: "CMM0049", category: "CMM TOOLKIT", status: "AVAILABLE", holder: "", due: "", requestTime: "", note: "", approver: "", components: [{ item: "CMM Toolkit V4.200", code: "1980SGC116" }, { item: "Dongle", code: "44DB-E0E4-9D" }] },
@@ -483,7 +480,7 @@
 
     async function callApi(payload) {
       if (!isApiConfigured()) {
-        showToast("Local Demo Mode", "Paste your Apps Script /exec URL into API_URL to save to Google Sheets & send Outlook emails.");
+        showToast("Local Demo Mode", "Paste your Apps Script /exec URL into API_URL to save to Google Sheets & send emails.");
         return null;
       }
       setSyncSpinning(true);
@@ -534,7 +531,7 @@
       document.getElementById("toast-title").innerText = title;
       document.getElementById("toast-msg").innerText = msg;
       toast.classList.remove("hidden");
-      setTimeout(() => toast.classList.add("hidden"), 4500);
+      setTimeout(() => toast.classList.add("hidden"), 5000);
     }
 
     function getNowString() {
@@ -683,7 +680,6 @@
       pendingItems.forEach(item => {
         const isOut = item.status === "PENDING_OUT";
         const compBadges = (item.components || []).map(c => `<span class="inline-block bg-slate-50 border border-slate-200 rounded-lg px-2 py-0.5 text-[11px] font-mono">${c.item}: <strong>${c.code}</strong></span>`).join(" ");
-
         const isSelfRequest = normalizePersonName(auth.name) === normalizePersonName(item.holder);
 
         const actionButtons = (canApprove(auth.role, auth.name) && !isSelfRequest)
@@ -698,7 +694,7 @@
           : `<div class="pt-2 text-[11px] text-slate-500 italic bg-slate-50 p-2.5 rounded-xl text-center border border-slate-100">
                ${isSelfRequest
                  ? '🔒 Yêu cầu của chính bạn — cần Admin khác phê duyệt.'
-                 : '🔒 Awaiting Admin / Assist Admin approval (email notification sent to Outlook).'}
+                 : '🔒 Awaiting Admin / Assist Admin approval (email notification sent).'}
              </div>`;
 
         appList.innerHTML += `
@@ -716,7 +712,6 @@
             <div class="flex flex-wrap gap-1.5">${compBadges}</div>
             <div class="bg-slate-50/90 p-3 rounded-xl text-xs space-y-1 text-slate-600 border border-slate-100">
               <div>Member: <strong class="text-slate-800">${item.holder}</strong></div>
-              
               <div>Notes / Condition: <span class="text-slate-800 font-medium">${item.note}</span></div>
             </div>
             ${actionButtons}
@@ -804,12 +799,13 @@
       document.getElementById(modalId).classList.remove("flex");
     }
 
-    function selectDuration(btn, val) {
-      selectedDuration = val;
-      document.querySelectorAll(".dur-btn").forEach(b => {
-        b.className = "dur-btn border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium py-2.5 rounded-xl transition";
-      });
-      btn.className = "dur-btn border-2 border-blue-600 bg-blue-50 text-blue-700 text-xs font-bold py-2.5 rounded-xl transition";
+    function describeMailStatus(mailStatus, fallbackMsg) {
+      if (!mailStatus) return fallbackMsg;
+      const recipients = Array.isArray(mailStatus.recipients) ? mailStatus.recipients.join(", ") : "";
+      if (mailStatus.sent) {
+        return `${fallbackMsg} (Sent to: ${recipients || "approvers"})`;
+      }
+      return `Request saved, but email NOT sent: ${mailStatus.error || "check Users tab emails"}.`;
     }
 
     async function submitCheckoutRequest() {
@@ -827,8 +823,9 @@
       }
 
       const auth = getAuth();
+      let mailStatus = null;
 
-      if (isApiConfigured) {
+      if (isApiConfigured()) {
         const btn = document.getElementById("btn-submit-out");
         btn.disabled = true;
         btn.innerText = "SENDING REQUEST...";
@@ -842,6 +839,7 @@
         btn.disabled = false;
         btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> REQUEST CHECK-OUT & NOTIFY ADMIN`;
         if (!res || !res.ok) return;
+        mailStatus = res.mailStatus;
       } else {
         item.status = "PENDING_OUT";
         item.holder = auth.name;
@@ -853,16 +851,21 @@
 
       document.getElementById("checkout-note").value = "";
       closeModal("actionModal");
-      showToast("Email Sent to Approvers!", `${auth.name} requested ${item.name}. Admin & Assist Admin notified via Outlook.`);
+      showToast(
+        mailStatus && !mailStatus.sent ? "Mail Warning" : "Request Submitted",
+        describeMailStatus(mailStatus, `${auth.name} requested ${item.name}.`)
+      );
     }
 
     async function submitCheckinRequest() {
       const item = items.find(i => i.id === selectedItemId);
+      if (!item) return;
       const cond = document.getElementById("checkin-condition").value;
       const note = document.getElementById("checkin-note").value.trim();
       const fullNote = `${cond}${note ? ' (' + note + ')' : ''}`;
+      let mailStatus = null;
 
-      if (isApiConfigured) {
+      if (isApiConfigured()) {
         const btn = document.getElementById("btn-submit-in");
         btn.disabled = true;
         btn.innerText = "SUBMITTING...";
@@ -874,6 +877,7 @@
         btn.disabled = false;
         btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> SUBMIT RETURN & REQUEST VERIFICATION`;
         if (!res || !res.ok) return;
+        mailStatus = res.mailStatus;
       } else {
         item.status = "PENDING_IN";
         item.requestTime = getNowString();
@@ -883,7 +887,10 @@
 
       document.getElementById("checkin-note").value = "";
       closeModal("actionModal");
-      showToast("Return Alert Sent!", `Approvers notified to inspect and verify return of ${item.name}.`);
+      showToast(
+        mailStatus && !mailStatus.sent ? "Mail Warning" : "Return Submitted",
+        describeMailStatus(mailStatus, `Approvers notified to verify return of ${item.name}.`)
+      );
     }
 
     let pendingPinContext = null;
@@ -910,7 +917,7 @@
       document.getElementById("pin-badge").className = `inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 ${isApprove ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`;
       document.getElementById("pin-badge").innerText = isApprove ? "APPROVE REQUEST" : "REJECT REQUEST";
       document.getElementById("pin-title").innerText = item ? item.name : "Admin PIN";
-      document.getElementById("pin-subtitle").innerText = isApprove ? "Enter Admin PIN (1234) to approve" : "Enter Admin PIN (1234) to reject";
+      document.getElementById("pin-subtitle").innerText = isApprove ? "Enter Admin PIN to approve" : "Enter Admin PIN to reject";
       const btn = document.getElementById("pin-confirm-btn");
       btn.className = `py-2.5 rounded-xl text-white text-xs font-bold shadow-sm transition ${isApprove ? "bg-emerald-600 hover:bg-emerald-700" : "bg-rose-600 hover:bg-rose-700"}`;
       btn.innerText = isApprove ? "Approve" : "Reject";
@@ -931,7 +938,7 @@
       const { type, id } = pendingPinContext;
       const pin = document.getElementById("pinInput").value.trim();
       if (!pin) {
-        showToast("PIN Required", "Please enter Admin PIN (default: 1234).");
+        showToast("PIN Required", "Please enter Admin PIN.");
         return;
       }
       closePinModal();
