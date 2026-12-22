@@ -425,12 +425,18 @@
         .toLowerCase();
     }
 
+    function isSamePerson(a, b) {
+      const na = normalizePersonName(a);
+      const nb = normalizePersonName(b);
+      return Boolean(na && nb && na === nb);
+    }
+
     function isAdminPerson(name) {
-      return normalizePersonName(name) === normalizePersonName(ADMIN_NAME);
+      return isSamePerson(name, ADMIN_NAME);
     }
 
     function isAssistAdminPerson(name) {
-      return normalizePersonName(name) === normalizePersonName(ASSIST_ADMIN_NAME);
+      return isSamePerson(name, ASSIST_ADMIN_NAME);
     }
 
     function canApprove(role, name = "") {
@@ -447,6 +453,12 @@
       else if (isAssistAdminPerson(name)) role = "ASSIST";
 
       return { role, name };
+    }
+
+    function getOtherApproverLabel(name) {
+      if (isAdminPerson(name)) return ASSIST_ADMIN_NAME;
+      if (isAssistAdminPerson(name)) return ADMIN_NAME;
+      return `${ADMIN_NAME} & ${ASSIST_ADMIN_NAME}`;
     }
 
     function setSyncSpinning(spinning) {
@@ -512,16 +524,13 @@
       const banner = document.getElementById("role-banner");
       if (auth.role === "MGR") {
         banner.className = "bg-purple-500/20 border-t border-white/10 px-4 py-1.5 text-center text-[11px] text-purple-100";
-        banner.innerHTML = `👔 Active Role: <strong>ADMIN (${ADMIN_NAME})</strong>. Review and verify check-out/return requests below.`;
-        switchTab("approvals");
+        banner.innerHTML = `👔 Active Role: <strong>ADMIN (${ADMIN_NAME})</strong>. You can check out too (approved by <strong>${ASSIST_ADMIN_NAME}</strong>).`;
       } else if (auth.role === "ASSIST") {
         banner.className = "bg-indigo-500/20 border-t border-white/10 px-4 py-1.5 text-center text-[11px] text-indigo-100";
-        banner.innerHTML = `🛡️ Active Role: <strong>${auth.name}</strong>. You can approve/reject requests.`;
-        switchTab("approvals");
+        banner.innerHTML = `🛡️ Active Role: <strong>${auth.name}</strong>. You can check out too (approved by <strong>${ADMIN_NAME}</strong>).`;
       } else {
         banner.className = "bg-blue-500/15 border-t border-white/10 px-4 py-1.5 text-center text-[11px] text-blue-100";
-        banner.innerHTML = `👷 Active Role: <strong>${auth.name}</strong>. Requests will email Admin <strong>${ADMIN_NAME}</strong> & Assist Admin <strong>${ASSIST_ADMIN_NAME}</strong>.`;
-        switchTab("inventory");
+        banner.innerHTML = `👷 Active Role: <strong>${auth.name}</strong>. Requests will email <strong>${getOtherApproverLabel(auth.name)}</strong>.`;
       }
       renderAll();
     }
@@ -578,7 +587,7 @@
       const pendingItems = items.filter(i => i.status === "PENDING_OUT" || i.status === "PENDING_IN");
       const availItems = items.filter(i => i.status === "AVAILABLE");
       const borrowedItems = items.filter(i => i.status === "BORROWED");
-      const myItems = items.filter(i => i.holder === auth.name && i.status !== "AVAILABLE");
+      const myItems = items.filter(i => isSamePerson(i.holder, auth.name) && i.status !== "AVAILABLE");
 
       document.getElementById("stat-avail").innerText = availItems.length;
       document.getElementById("stat-pending").innerText = pendingItems.length;
@@ -630,13 +639,14 @@
           btn = `<button onclick="openActionModal('${item.id}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm shadow-blue-600/20 transition">Check Out</button>`;
         } else if (item.status === "PENDING_OUT") {
           accentBar = "border-l-4 border-l-purple-500";
+          const isSelf = isSamePerson(auth.name, item.holder);
           badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200/80"><i class="fa-solid fa-hourglass-half mr-1"></i>Pending Out</span>`;
-          btn = canApprove(auth.role, auth.name)
+          btn = (canApprove(auth.role, auth.name) && !isSelf)
             ? `<button onclick="switchTab('approvals')" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition">Review</button>`
             : `<button onclick="openActionModal('${item.id}')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">Pending</button>`;
-          subInfo = `<div class="mt-2.5 pt-2.5 border-t border-slate-100 text-xs text-purple-700 flex justify-between gap-2"><span>Requested by: <strong>${item.holder}</strong></span><span class="text-slate-400">${item.requestTime}</span></div>`;
+          subInfo = `<div class="mt-2.5 pt-2.5 border-t border-slate-100 text-xs text-purple-700 flex justify-between gap-2"><span>Requested by: <strong>${item.holder}</strong></span><span class="text-slate-400">${item.requestTime || ""}</span></div>`;
         } else if (item.status === "BORROWED") {
-          const isMine = item.holder === auth.name;
+          const isMine = isSamePerson(item.holder, auth.name);
           accentBar = isMine ? "border-l-4 border-l-blue-500" : "border-l-4 border-l-amber-500";
           badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isMine ? 'bg-blue-50 text-blue-700 border border-blue-200/80' : 'bg-amber-50 text-amber-700 border border-amber-200/80'}">${isMine ? 'In My Custody' : 'Checked Out'}</span>`;
           btn = isMine
@@ -645,11 +655,12 @@
           subInfo = `<div class="mt-2.5 pt-2.5 border-t border-slate-100 text-xs text-slate-500 flex justify-between gap-2"><span>Holder: <strong class="text-slate-700">${item.holder}</strong></span></div>`;
         } else if (item.status === "PENDING_IN") {
           accentBar = "border-l-4 border-l-indigo-500";
+          const isSelf = isSamePerson(auth.name, item.holder);
           badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80"><i class="fa-solid fa-clipboard-check mr-1"></i>Pending Return</span>`;
-          btn = canApprove(auth.role, auth.name)
+          btn = (canApprove(auth.role, auth.name) && !isSelf)
             ? `<button onclick="switchTab('approvals')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">Verify</button>`
             : `<button onclick="openActionModal('${item.id}')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">Verifying</button>`;
-          subInfo = `<div class="mt-2.5 pt-2.5 border-t border-slate-100 text-xs text-indigo-700 flex justify-between gap-2"><span>Returned by: <strong>${item.holder}</strong></span><span class="text-slate-400">${item.requestTime}</span></div>`;
+          subInfo = `<div class="mt-2.5 pt-2.5 border-t border-slate-100 text-xs text-indigo-700 flex justify-between gap-2"><span>Returned by: <strong>${item.holder}</strong></span><span class="text-slate-400">${item.requestTime || ""}</span></div>`;
         }
 
         listEl.innerHTML += `
@@ -680,7 +691,8 @@
       pendingItems.forEach(item => {
         const isOut = item.status === "PENDING_OUT";
         const compBadges = (item.components || []).map(c => `<span class="inline-block bg-slate-50 border border-slate-200 rounded-lg px-2 py-0.5 text-[11px] font-mono">${c.item}: <strong>${c.code}</strong></span>`).join(" ");
-        const isSelfRequest = normalizePersonName(auth.name) === normalizePersonName(item.holder);
+        const isSelfRequest = isSamePerson(auth.name, item.holder);
+        const neededApprover = getOtherApproverLabel(item.holder);
 
         const actionButtons = (canApprove(auth.role, auth.name) && !isSelfRequest)
           ? `<div class="grid grid-cols-2 gap-2.5 pt-2">
@@ -693,8 +705,8 @@
              </div>`
           : `<div class="pt-2 text-[11px] text-slate-500 italic bg-slate-50 p-2.5 rounded-xl text-center border border-slate-100">
                ${isSelfRequest
-                 ? '🔒 Yêu cầu của chính bạn — cần Admin khác phê duyệt.'
-                 : '🔒 Awaiting Admin / Assist Admin approval (email notification sent).'}
+                 ? `🔒 Yêu cầu của chính bạn — cần <strong>${neededApprover}</strong> phê duyệt.`
+                 : `🔒 Awaiting approval from <strong>${neededApprover}</strong>.`}
              </div>`;
 
         appList.innerHTML += `
@@ -703,7 +715,7 @@
               <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isOut ? 'bg-purple-100 text-purple-700' : 'bg-indigo-100 text-indigo-700'}">
                 ${isOut ? '📤 CHECK-OUT REQUEST' : '📥 RETURN VERIFICATION'}
               </span>
-              <span class="text-[11px] text-slate-400">${item.requestTime}</span>
+              <span class="text-[11px] text-slate-400">${item.requestTime || ""}</span>
             </div>
             <div>
               <div class="text-xs font-semibold text-slate-500">${item.category}</div>
@@ -771,11 +783,9 @@
       if (item.status === "AVAILABLE") {
         badge.className = "inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 bg-emerald-100 text-emerald-700";
         badge.innerText = "AVAILABLE FOR CHECK-OUT";
-        infoBox.innerHTML = `<div>Requester: <strong>${auth.name}</strong></div><div>Approvers: <strong>${ADMIN_NAME} & ${ASSIST_ADMIN_NAME}</strong></div>`;
-        if (auth.role === "ENG") {
-          outForm.classList.remove("hidden");
-        }
-      } else if (item.status === "BORROWED" && item.holder === auth.name) {
+        infoBox.innerHTML = `<div>Requester: <strong>${auth.name}</strong></div><div>Approver: <strong>${getOtherApproverLabel(auth.name)}</strong></div>`;
+        outForm.classList.remove("hidden");
+      } else if (item.status === "BORROWED" && isSamePerson(item.holder, auth.name)) {
         badge.className = "inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 bg-blue-100 text-blue-700";
         badge.innerText = "CURRENTLY IN YOUR CUSTODY";
         infoBox.innerHTML = `<div>Approved by: <strong>${item.approver}</strong></div>`;
