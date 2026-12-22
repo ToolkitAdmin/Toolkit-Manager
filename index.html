@@ -108,11 +108,12 @@
           </optgroup>
         </select>
 
-        <!-- Notification Bell -->
+        <!-- Settings -->
         <button onclick="openSettingsModal()" title="Configure API URL" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-100 border border-white/10 text-xs transition">
           <i class="fa-solid fa-gear"></i>
         </button>
 
+        <!-- Notification Bell -->
         <button onclick="switchTab('approvals')" class="relative p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-100 border border-white/10 transition" title="Pending Approvals">
           <i class="fa-solid fa-bell text-sm"></i>
           <span id="bell-badge" class="hidden badge-pulse absolute -top-1 -right-1 w-5 h-5 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow">0</span>
@@ -439,20 +440,21 @@
       return isSamePerson(name, ASSIST_ADMIN_NAME);
     }
 
-    function canApprove(role, name = "") {
-      return role === "MGR" || role === "ASSIST" || isAdminPerson(name) || isAssistAdminPerson(name);
-    }
-
     function getAuth() {
       const raw = document.getElementById("roleSelect").value || "ENG|";
       const parts = raw.split("|");
-      let role = parts[0] || "ENG";
+      const role = parts[0] || "ENG";
       const name = parts.slice(1).join("|").trim();
-
-      if (isAdminPerson(name)) role = "MGR";
-      else if (isAssistAdminPerson(name)) role = "ASSIST";
-
       return { role, name };
+    }
+
+    function isApproverOnlyRole() {
+      const { role } = getAuth();
+      return role === "MGR" || role === "ASSIST";
+    }
+
+    function canApprove() {
+      return isApproverOnlyRole();
     }
 
     function getOtherApproverLabel(name) {
@@ -524,13 +526,16 @@
       const banner = document.getElementById("role-banner");
       if (auth.role === "MGR") {
         banner.className = "bg-purple-500/20 border-t border-white/10 px-4 py-1.5 text-center text-[11px] text-purple-100";
-        banner.innerHTML = `👔 Active Role: <strong>ADMIN (${ADMIN_NAME})</strong>. You can check out too (approved by <strong>${ASSIST_ADMIN_NAME}</strong>).`;
+        banner.innerHTML = `👔 Active Role: <strong>ADMIN (${ADMIN_NAME})</strong> — Approve only. Switch to Engineers to check out.`;
+        switchTab("approvals");
       } else if (auth.role === "ASSIST") {
         banner.className = "bg-indigo-500/20 border-t border-white/10 px-4 py-1.5 text-center text-[11px] text-indigo-100";
-        banner.innerHTML = `🛡️ Active Role: <strong>${auth.name}</strong>. You can check out too (approved by <strong>${ADMIN_NAME}</strong>).`;
+        banner.innerHTML = `🛡️ Active Role: <strong>${auth.name}</strong> — Approve only. Switch to Engineers to check out.`;
+        switchTab("approvals");
       } else {
         banner.className = "bg-blue-500/15 border-t border-white/10 px-4 py-1.5 text-center text-[11px] text-blue-100";
         banner.innerHTML = `👷 Active Role: <strong>${auth.name}</strong>. Requests will email <strong>${getOtherApproverLabel(auth.name)}</strong>.`;
+        switchTab("inventory");
       }
       renderAll();
     }
@@ -582,12 +587,13 @@
 
     function renderAll() {
       const auth = getAuth();
+      const approverOnly = isApproverOnlyRole();
       const query = document.getElementById("searchInput").value.toLowerCase();
 
       const pendingItems = items.filter(i => i.status === "PENDING_OUT" || i.status === "PENDING_IN");
       const availItems = items.filter(i => i.status === "AVAILABLE");
       const borrowedItems = items.filter(i => i.status === "BORROWED");
-      const myItems = items.filter(i => isSamePerson(i.holder, auth.name) && i.status !== "AVAILABLE");
+      const myItems = items.filter(i => !approverOnly && isSamePerson(i.holder, auth.name) && i.status !== "AVAILABLE");
 
       document.getElementById("stat-avail").innerText = availItems.length;
       document.getElementById("stat-pending").innerText = pendingItems.length;
@@ -636,17 +642,19 @@
         if (item.status === "AVAILABLE") {
           accentBar = "border-l-4 border-l-emerald-500";
           badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">Available</span>`;
-          btn = `<button onclick="openActionModal('${item.id}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm shadow-blue-600/20 transition">Check Out</button>`;
+          btn = approverOnly
+            ? `<button onclick="openActionModal('${item.id}')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold transition">Details</button>`
+            : `<button onclick="openActionModal('${item.id}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm shadow-blue-600/20 transition">Check Out</button>`;
         } else if (item.status === "PENDING_OUT") {
           accentBar = "border-l-4 border-l-purple-500";
           const isSelf = isSamePerson(auth.name, item.holder);
           badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200/80"><i class="fa-solid fa-hourglass-half mr-1"></i>Pending Out</span>`;
-          btn = (canApprove(auth.role, auth.name) && !isSelf)
+          btn = (canApprove() && !isSelf)
             ? `<button onclick="switchTab('approvals')" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition">Review</button>`
             : `<button onclick="openActionModal('${item.id}')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">Pending</button>`;
           subInfo = `<div class="mt-2.5 pt-2.5 border-t border-slate-100 text-xs text-purple-700 flex justify-between gap-2"><span>Requested by: <strong>${item.holder}</strong></span><span class="text-slate-400">${item.requestTime || ""}</span></div>`;
         } else if (item.status === "BORROWED") {
-          const isMine = isSamePerson(item.holder, auth.name);
+          const isMine = !approverOnly && isSamePerson(item.holder, auth.name);
           accentBar = isMine ? "border-l-4 border-l-blue-500" : "border-l-4 border-l-amber-500";
           badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isMine ? 'bg-blue-50 text-blue-700 border border-blue-200/80' : 'bg-amber-50 text-amber-700 border border-amber-200/80'}">${isMine ? 'In My Custody' : 'Checked Out'}</span>`;
           btn = isMine
@@ -657,7 +665,7 @@
           accentBar = "border-l-4 border-l-indigo-500";
           const isSelf = isSamePerson(auth.name, item.holder);
           badge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80"><i class="fa-solid fa-clipboard-check mr-1"></i>Pending Return</span>`;
-          btn = (canApprove(auth.role, auth.name) && !isSelf)
+          btn = (canApprove() && !isSelf)
             ? `<button onclick="switchTab('approvals')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">Verify</button>`
             : `<button onclick="openActionModal('${item.id}')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">Verifying</button>`;
           subInfo = `<div class="mt-2.5 pt-2.5 border-t border-slate-100 text-xs text-indigo-700 flex justify-between gap-2"><span>Returned by: <strong>${item.holder}</strong></span><span class="text-slate-400">${item.requestTime || ""}</span></div>`;
@@ -694,7 +702,7 @@
         const isSelfRequest = isSamePerson(auth.name, item.holder);
         const neededApprover = getOtherApproverLabel(item.holder);
 
-        const actionButtons = (canApprove(auth.role, auth.name) && !isSelfRequest)
+        const actionButtons = (canApprove() && !isSelfRequest)
           ? `<div class="grid grid-cols-2 gap-2.5 pt-2">
                <button onclick="rejectRequest('${item.id}')" class="py-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">
                  <i class="fa-solid fa-xmark mr-1"></i> Reject
@@ -760,6 +768,7 @@
       selectedItemId = id;
       const item = items.find(i => i.id === id);
       const auth = getAuth();
+      const approverOnly = isApproverOnlyRole();
 
       document.getElementById("modal-title").innerText = item.name;
       document.getElementById("modal-id").innerText = `Group: ${item.category}`;
@@ -783,9 +792,13 @@
       if (item.status === "AVAILABLE") {
         badge.className = "inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 bg-emerald-100 text-emerald-700";
         badge.innerText = "AVAILABLE FOR CHECK-OUT";
-        infoBox.innerHTML = `<div>Requester: <strong>${auth.name}</strong></div><div>Approver: <strong>${getOtherApproverLabel(auth.name)}</strong></div>`;
-        outForm.classList.remove("hidden");
-      } else if (item.status === "BORROWED" && isSamePerson(item.holder, auth.name)) {
+        infoBox.innerHTML = approverOnly
+          ? `<div>Mode: <strong>Approver Only (${auth.name})</strong> — switch to Engineers to check out.</div>`
+          : `<div>Requester: <strong>${auth.name}</strong></div><div>Approver: <strong>${getOtherApproverLabel(auth.name)}</strong></div>`;
+        if (!approverOnly) {
+          outForm.classList.remove("hidden");
+        }
+      } else if (item.status === "BORROWED" && isSamePerson(item.holder, auth.name) && !approverOnly) {
         badge.className = "inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5 bg-blue-100 text-blue-700";
         badge.innerText = "CURRENTLY IN YOUR CUSTODY";
         infoBox.innerHTML = `<div>Approved by: <strong>${item.approver}</strong></div>`;
@@ -819,6 +832,10 @@
     }
 
     async function submitCheckoutRequest() {
+      if (isApproverOnlyRole()) {
+        showToast("Approver Mode", "Switch to Engineers (Members) to submit a check-out request.");
+        return;
+      }
       const note = document.getElementById("checkout-note").value.trim();
       if (!note) {
         alert("Please enter the machine or purpose of use for approval.");
@@ -868,6 +885,10 @@
     }
 
     async function submitCheckinRequest() {
+      if (isApproverOnlyRole()) {
+        showToast("Approver Mode", "Switch to Engineers (Members) to submit a return request.");
+        return;
+      }
       const item = items.find(i => i.id === selectedItemId);
       if (!item) return;
       const cond = document.getElementById("checkin-condition").value;
