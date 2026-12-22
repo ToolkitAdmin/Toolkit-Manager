@@ -1,0 +1,48 @@
+name: Update API URL in index.html
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "New Apps Script Web App URL (.../exec)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  update-api-url:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Update DEFAULT_API_URL in index.html
+        env:
+          NEW_URL: ${{ github.event.inputs.api_url }}
+        run: |
+          python3 - <<'EOF'
+          import os, re, pathlib
+          path = pathlib.Path("index.html")
+          text = path.read_text(encoding="utf-8")
+          new_url = os.environ["NEW_URL"].strip()
+          pattern = r'(const\s+DEFAULT_API_URL\s*=\s*")[^"]*(";)'
+          updated, count = re.subn(pattern, rf'\g<1>{new_url}\g<2>', text, count=1)
+          if count != 1:
+              raise SystemExit("Không tìm thấy dòng DEFAULT_API_URL trong index.html")
+          path.write_text(updated, encoding="utf-8")
+          print("Đã cập nhật DEFAULT_API_URL thành:", new_url)
+          EOF
+
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet index.html; then
+            echo "URL không thay đổi, bỏ qua commit."
+            exit 0
+          fi
+          git add index.html
+          git commit -m "chore: update DEFAULT_API_URL"
+          git push
